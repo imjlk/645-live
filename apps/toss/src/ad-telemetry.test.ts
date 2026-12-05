@@ -8,6 +8,7 @@ import {
 	bindMetricsPageLifecycle,
 	createAdFlow,
 	createAdTelemetry,
+	isRetryableMetricsError,
 } from "./ad-telemetry";
 
 test("ad funnel distinguishes rendered/viewed, deduplicates callbacks and strips extra data", async () => {
@@ -147,6 +148,47 @@ test("private metrics mirror is bounded to experiment events and retains IDs acr
 		expect(batches[1]).toEqual(batches[0]);
 	} finally {
 		mirror.dispose();
+	}
+});
+
+test("metrics mirror drops a declined batch instead of blocking later events", async () => {
+	const batches: string[][] = [];
+	let declined = true;
+	const mirror = bindAdMetrics(async (events) => {
+		batches.push(events.map((e) => e.eventPayload.event_id));
+		if (declined) {
+			declined = false;
+			throw Object.assign(Error("declined"), { status: 400 });
+		}
+	});
+	try {
+		const telemetry = createAdTelemetry(() => {});
+		const track = () =>
+			telemetry.track("experiment_exposed", {
+				placement: "generation_continue",
+				policy: "generation-cadence-v3/control:device:3-3:3-12",
+			});
+		track();
+		await telemetry.flush();
+		await mirror.flush();
+		track();
+		await telemetry.flush();
+		await mirror.flush();
+		expect(batches).toHaveLength(2);
+		expect(batches[1]).toHaveLength(1);
+		expect(batches[1]).not.toEqual(batches[0]);
+	} finally {
+		mirror.dispose();
+	}
+});
+
+test("metrics retry policy keeps transient failures queued", () => {
+	expect(isRetryableMetricsError(Error("offline"))).toBe(true);
+	for (const status of [401, 408, 429, 500, 503]) {
+		expect(isRetryableMetricsError({ status })).toBe(true);
+	}
+	for (const status of [400, 403, 404, 413, 422]) {
+		expect(isRetryableMetricsError({ status })).toBe(false);
 	}
 });
 
