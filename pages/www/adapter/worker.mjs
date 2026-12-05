@@ -56,17 +56,24 @@ export function createPagesWorker({ Server, manifest, prerendered }) {
 			}
 			if (!ready) {
 				server = new Server(manifest);
-				ready = server.init({
-					env,
-					read: async (file) => {
-						const response = await env.ASSETS.fetch(
-							new URL(`/${file}`, url.origin),
-						);
-						if (!response.ok)
-							throw new Error(`Asset read failed (${response.status})`);
-						return response.body;
-					},
-				});
+				ready = server
+					.init({
+						env,
+						read: async (file) => {
+							const response = await env.ASSETS.fetch(
+								new URL(`/${file}`, url.origin),
+							);
+							if (!response.ok)
+								throw new Error(`Asset read failed (${response.status})`);
+							return response.body;
+						},
+					})
+					// Let the next request start a fresh init instead of reusing a
+					// rejected promise for the rest of this isolate's lifetime.
+					.catch((error) => {
+						ready = undefined;
+						throw error;
+					});
 			}
 			await ready;
 			return server.respond(request, {
