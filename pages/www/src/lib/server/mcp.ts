@@ -18,6 +18,7 @@ import {
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { RequestEvent } from "@sveltejs/kit";
+import { MY_SCANS_UPSERT_BATCH_SIZE } from "@645/shared";
 import { z } from "zod";
 
 type PublicAuthState = {
@@ -505,9 +506,9 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 				items: z
 					.array(
 						z.object({
-							ticketHash: z.string(),
-							qrData: z.string(),
-							scannedAt: z.string(),
+							ticketHash: z.string().max(128),
+							qrData: z.string().max(1024),
+							scannedAt: z.string().max(64),
 							round: z.number().int().nullable().optional(),
 							gamesCount: z.number().int().nullable().optional(),
 							resultStatus: z.enum([
@@ -517,15 +518,15 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 								"unknown",
 								"expired",
 							]),
-							lastCheckedAt: z.string().nullable().optional(),
-							winningGrade: z.string().nullable().optional(),
-							claimStartAt: z.string().nullable().optional(),
-							claimDeadlineAt: z.string().nullable().optional(),
-							summary: z.string(),
+							lastCheckedAt: z.string().max(64).nullable().optional(),
+							winningGrade: z.string().max(32).nullable().optional(),
+							claimStartAt: z.string().max(64).nullable().optional(),
+							claimDeadlineAt: z.string().max(64).nullable().optional(),
+							summary: z.string().max(500),
 						}),
 					)
 					.min(1)
-					.max(50)
+					.max(MY_SCANS_UPSERT_BATCH_SIZE)
 					.describe("Pending member scans to persist for the signed-in user."),
 			},
 			annotations: {

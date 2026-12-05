@@ -178,6 +178,18 @@ let detailSink:
 			events: Array<AnalyticsEvent<AdMetric, AdMetricPayload>>,
 	  ) => void | Promise<void>)
 	| undefined;
+// Network failures, timeouts, auth refresh races, rate limits and server errors
+// may succeed later; other 4xx responses mean the batch itself was declined.
+export function isRetryableMetricsError(error: unknown): boolean {
+	const status =
+		typeof error === "object" && error !== null && "status" in error
+			? (error as { status: unknown }).status
+			: undefined;
+	if (typeof status !== "number") return true;
+	if (status < 400 || status >= 500) return true;
+	return status === 401 || status === 408 || status === 429;
+}
+
 export function bindAdMetrics(
 	send: (
 		events: Array<AnalyticsEvent<AdMetric, AdMetricPayload>>,
@@ -190,7 +202,13 @@ export function bindAdMetrics(
 		maxQueueSize: 100,
 		flushIntervalMs: 2000,
 		enqueueBatch: async (events) => {
-			await send(events);
+			try {
+				await send(events);
+			} catch (error) {
+				// The sink re-queues failed batches at the front. A rejection that
+				// will repeat unchanged would hold every later event behind it.
+				if (isRetryableMetricsError(error)) throw error;
+			}
 		},
 	});
 	async function flushUrgent(pending: void | Promise<void>) {

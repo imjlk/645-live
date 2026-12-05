@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { runtimeRouting } from "./index.mjs";
 import { createPagesWorker } from "./worker.mjs";
 
-function fixture() {
+function fixture(initFailures = 0) {
 	const calls = { init: 0, server: 0, assets: 0 };
+	let failures = initFailures;
 	class Server {
 		async init() {
 			calls.init++;
+			if (failures-- > 0) throw new Error("init failed");
 		}
 		async respond(request: Request) {
 			calls.server++;
@@ -59,6 +61,13 @@ describe("Pages static boundary", () => {
 		await f.fetch("/stats/ac/recent/10/__data.json");
 		await f.fetch("/stats/ac/recent/23");
 		expect(f.calls).toEqual({ init: 1, server: 1, assets: 1 });
+	});
+	test("a failed init is retried by the next runtime request", async () => {
+		const f = fixture(1);
+		await expect(f.fetch("/stats/ac/recent/23")).rejects.toThrow("init failed");
+		const response = await f.fetch("/stats/ac/recent/23");
+		expect(await response.text()).toBe("server:/stats/ac/recent/23");
+		expect(f.calls).toEqual({ init: 2, server: 1, assets: 0 });
 	});
 	test("canonical trailing slash redirect keeps queries", async () => {
 		const response = await fixture().fetch("/docs/?mode=agent");
