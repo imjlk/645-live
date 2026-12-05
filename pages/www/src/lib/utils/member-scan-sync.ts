@@ -1,7 +1,8 @@
-import type {
-	MyScanListItem,
-	MyScansUpsertPendingResult,
-	MyScanUpsertInput,
+import {
+	MY_SCANS_UPSERT_BATCH_SIZE,
+	type MyScanListItem,
+	type MyScansUpsertPendingResult,
+	type MyScanUpsertInput,
 } from "@645/shared";
 import { browser } from "$app/environment";
 import { createMemberRpcClient } from "$lib/auth/session-rpc";
@@ -86,12 +87,18 @@ class RpcMemberScanSyncStrategy implements QRScanSyncStrategy {
 			summary: item.summary,
 		}));
 
-		const result = (await createMemberRpcClient(
-			this.userId,
-		).myScans.upsertPending({
-			items: payloadItems,
-		})) as MyScansUpsertPendingResult;
-		const synced = new Set(result.syncedTicketHashes);
+		const client = createMemberRpcClient(this.userId);
+		const synced = new Set<string>();
+		for (
+			let start = 0;
+			start < payloadItems.length;
+			start += MY_SCANS_UPSERT_BATCH_SIZE
+		) {
+			const result = (await client.myScans.upsertPending({
+				items: payloadItems.slice(start, start + MY_SCANS_UPSERT_BATCH_SIZE),
+			})) as MyScansUpsertPendingResult;
+			for (const hash of result.syncedTicketHashes) synced.add(hash);
+		}
 
 		return {
 			success: items
