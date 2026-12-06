@@ -87,6 +87,16 @@ const rules = [
 		worker("news-scheduler-645-live", "check", "test", "deploy:dry-run"),
 	],
 	["workers/auth-hasher-645-live/", worker("auth-hasher-645-live", "check")],
+	// The Kit submodule feeds the web/miniapp packages and the Rust guest crates.
+	[
+		"vendor/trailbase-apps-in-toss-kit",
+		[
+			...miniapp,
+			"bun run www check",
+			"cargo fmt --manifest-path services/trailbase/miniapp-guest/Cargo.toml -- --check",
+			"cargo test --manifest-path services/trailbase/miniapp-guest/Cargo.toml --locked",
+		],
+	],
 	[
 		"services/trailbase/miniapp-guest/",
 		[
