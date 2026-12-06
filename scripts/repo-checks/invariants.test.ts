@@ -184,3 +184,22 @@ describe("generated Worker types", () => {
 		});
 	}
 });
+
+describe("OG cache", () => {
+	// A new OG design must not be served from the previous design's cache.
+	test("the cache key prefix follows the OG design version", () => {
+		const version = read("config/og.mjs").match(
+			/OG_DESIGN_VERSION = "\d{4}-\d{2}-\d{2}-([^"]+)"/,
+		)?.[1];
+		const expected = `og-${version}`;
+		const config = Bun.JSONC.parse(
+			read("workers/og-645-live/wrangler.jsonc"),
+		) as {
+			vars?: Record<string, string>;
+		};
+		expect(config.vars?.CACHE_KEY_PREFIX).toBe(expected);
+		expect(read("workers/og-645-live/src/middleware/cache.ts")).toContain(
+			`env.CACHE_KEY_PREFIX || "${expected}"`,
+		);
+	});
+});

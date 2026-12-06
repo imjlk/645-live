@@ -1,81 +1,10 @@
 # 645.live Web App (`pages/www`)
 
-SvelteKit 기반 메인 웹 애플리케이션입니다.
+SvelteKit 웹 앱(Cloudflare Pages). 실행·검증 명령은 루트 `README.md`, 환경 변수는 `.env.example`이 기준입니다. 대시보드 빌드 설정은 `docs/operations/web-pages-deploy.md`에 있습니다.
 
-## 스택
+## 프로덕션 마이그레이션
 
-- SvelteKit + Svelte 5 (runes)
-- TailwindCSS + DaisyUI
-- Drizzle ORM
-- Cloudflare Pages 배포 (`@sveltejs/adapter-cloudflare`)
-
-## 로컬 실행
-
-루트에서:
-
-```bash
-bun install
-cp pages/www/.env.example pages/www/.env
-
-# Postgres 17 (localhost:50101)
-bun run www db:start
-
-# TrailBase 백엔드
-bun run trail
-
-# 웹 앱 개발 서버
-bun run www dev
-```
-
-## 자주 쓰는 스크립트
-
-루트에서 실행:
-
-- `bun run www dev`: 개발 서버
-- `bun run www build`: 프로덕션 빌드
-- `bun run www preview`: 빌드 후 Wrangler Pages 로컬 프리뷰
-- `bun run www deploy`: Cloudflare Pages 배포
-- `bun run www check`: Svelte 타입체크
-- `bun run www tail`: Cloudflare Pages 로그 tail
-
-DB 관련:
-
-- `bun run www db:start`
-- `bun run www db:stop`
-- `bun run www db:logs`
-- `bun run www db:push`
-- `bun run www db:generate`
-- `bun run www db:migrate`
-- `bun run www db:migrate:local`
-- `bun run www db:migrate:remote`
-- `bun run www db:studio`
-- `bun run www db:studio:remote`
-
-## 환경 변수
-
-기본 샘플은 `pages/www/.env.example`:
-
-- `DATABASE_URL`: 로컬 Drizzle 연결 문자열
-- 기본 로컬 DB는 `postgres://root:mysecretpassword@localhost:50101/local`
-- `HYPERDRIVE_PROXY`: 앱 런타임(Hyperdrive) 연결 문자열
-- `DATABASE_SSL_MODE`: 원격 direct Postgres 마이그레이션용 SSL 모드 (`verify-full` 권장)
-- `DATABASE_SSL_SERVERNAME`: TLS 검증용 서버 이름 (터널/프록시 사용 시 `db.645.live` 같이 인증서 SAN과 맞춤)
-- `DATABASE_SSL_CA_CERT_PATH`: 원격 direct Postgres 마이그레이션용 CA cert 경로
-- `BETTER_AUTH_SECRET`
-- `BETTER_AUTH_URL`
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-- `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`
-- `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`
-- `TRAILBASE_URL`: 서버 측 TrailBase URL
-- `PUBLIC_TRAILBASE_URL`: 클라이언트 측 TrailBase URL
-- `TRAILBASE_BASIC_AUTH` (선택)
-
-## 프로덕션 마이그레이션 원칙
-
-- Pages 앱 런타임은 `HYPERDRIVE`로 DB를 읽습니다.
-- 프로덕션 Drizzle 마이그레이션은 `Hyperdrive`로 하지 않습니다.
-- 원격 마이그레이션은 direct origin Postgres `DATABASE_URL` 기준으로만 실행합니다.
-- 추천 실행 방식:
+- 앱 런타임은 `HYPERDRIVE`로 DB를 읽지만, 프로덕션 Drizzle 마이그레이션은 Hyperdrive가 아니라 direct origin Postgres `DATABASE_URL`로만 실행합니다.
 
 ```bash
 DATABASE_URL='postgresql://user:pass@host:5432/db' \
@@ -86,16 +15,4 @@ bun run www db:migrate:remote
 ```
 
 - schema 변경이 있는 릴리스는 `db:migrate:remote` 성공을 먼저 확인한 뒤 Pages 배포를 확인합니다.
-- `db:push`는 로컬 개발 보조용으로만 사용하고, 운영 기준은 `drizzle/*.sql` migration 적용입니다.
-
-## 디렉터리 포인트
-
-- `src/routes`: 페이지/엔드포인트
-- `src/lib/trailbase`: TrailBase 연동
-- `src/lib/db`: DB 스키마/클라이언트
-- `src/content/news`: MDX 뉴스 콘텐츠
-
-## 관련 문서
-
-- 루트 `README.md`: 모노레포 실행 순서
-- 루트 `AGENTS.md`: Codex 작업 가이드
+- `db:push`는 로컬 개발용입니다. 운영 기준은 `drizzle/*.sql` migration 적용입니다.
