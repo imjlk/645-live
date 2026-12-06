@@ -95,13 +95,7 @@ bun run www db:migrate:remote
 - `src/lib/db`: DB 스키마/클라이언트
 - `src/content/news`: MDX 뉴스 콘텐츠
 
-## 문법/품질 규칙
-
-- Svelte 5 runes 문법 사용 (`$state`, `$derived`, `$effect`, `$props`)
-- 포맷/린트는 Biome 기준 (루트에서 `bun run format`, `bun run lint`)
-
 ## 관련 문서
 
-- `pages/www/TRAILBASE_ARCHITECTURE.md`: TrailBase 클라이언트 구조 설명
 - 루트 `README.md`: 모노레포 실행 순서
 - 루트 `AGENTS.md`: Codex 작업 가이드

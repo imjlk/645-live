@@ -6,7 +6,9 @@
 
 - `traildepot/`: TrailBase 런타임 디렉터리
 - `traildepot/migrations/`: DB 마이그레이션 SQL
-- `traildepot/scripts/index.ts`: 커스텀 API 라우트 + 크론 등록
+- `wasm-guest/src/index.ts`: 웹용 커스텀 API 라우트와 크론 (빌드 결과가 `traildepot/wasm/component.wasm`)
+- `miniapp-guest/src/lib.rs`: 미니앱 Rust guest의 라우트와 잡
+- `traildepot/scripts/`: 이전 V8 스크립트 (롤백 기록용, 현재 실행 경로 아님)
 - `traildepot/wasm/component.wasm`: 배포된 WASM 컴포넌트
 - `wasm-guest/`: WASM 소스/빌드 프로젝트
 
@@ -36,18 +38,6 @@ npm --prefix services/trailbase/wasm-guest run dev
 npm --prefix services/trailbase/wasm-guest run build
 ```
 
-## 주요 서버 로직 위치
-
-- 스캔 데이터 처리 라우트: `services/trailbase/traildepot/scripts/index.ts`
-- 접속자 heartbeat/disconnect 라우트: `services/trailbase/traildepot/scripts/index.ts`
-- 로또 크론 작업 등록: UTC 기준 cron 표현식 사용
-  - `"Lotto Weekly Updater"`: `0 40 11 * * 7` (토 20:40 KST)
-  - `"Lotto Weekly Catch-up 1/2/3"`: 토 21:10 / 22:00 / 23:00 KST
-  - `"Lotto Daily Reconcile"`: 매일 09:05 KST
-  - `"Lotto Store Weekly Updater"`: `0 0 12 * * 7` (토 21:00 KST)
-  - `"Lotto Store Catch-up 1/2/3"`: 토 21:20 / 22:10 / 23:10 KST
-  - `"Lotto Store Daily Reconcile"`: 매일 09:15 KST
-
 ## 주의사항
 
 - `traildepot/data/*.db` 파일은 런타임 데이터입니다.
@@ -62,7 +52,7 @@ npm --prefix services/trailbase/wasm-guest run build
 - `GET /api/app/v1/lotto/feed?round=회차`는 보관된 회차에도 기존 `totalGenerations`와 `numberCounts`를 반환합니다. 이때 `archived: true`, `generations: []`, `nextCursor: null`이며, 상세 삭제 진행 중에도 같은 집계를 조회할 수 있습니다. 원본 보관 테이블은 Record API로 노출하지 않습니다.
 - 삭제된 SQLite 페이지는 이후 쓰기에 재사용됩니다. DB 파일의 바이트 크기가 즉시 줄어드는 방식은 아니며, 서비스 쓰기를 오래 막는 전체 `VACUUM`을 이 잡에서 실행하지 않습니다.
 
-`U1789452000__weekly_generation_archive.sql`은 기존 데이터를 보존하는 추가 마이그레이션입니다. 서버 이미지를 배포하면 마이그레이션과 Rust 잡이 함께 반영됩니다. Sampo는 기존 설정대로 미니앱만 버전 관리하므로, `weekly-generation-archive.md` 변경 기록으로 보관기간 안내를 앱 릴리즈에 포함합니다. 서버 배포는 기존 TrailBase 배포 경로를 사용하며 앱 제출만으로 서버가 갱신되지는 않습니다.
+`U1789452000__weekly_generation_archive.sql`은 기존 데이터를 보존하는 추가 마이그레이션입니다. 서버 이미지를 배포하면 마이그레이션과 Rust 잡이 함께 반영됩니다. 서버 배포는 기존 TrailBase 배포 경로를 사용하며 앱 제출만으로 서버가 갱신되지는 않습니다.
 
 
 ## 회차별 생성 결과 통계

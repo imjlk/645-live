@@ -5,16 +5,6 @@
 - 웹: <https://645.live>
 - 토스 미니앱 645 번호 생성기: <https://minion.toss.im/z5rUtwq9>
 
-## 문서 우선순위
-
-문서가 서로 다르면 아래 순서로 신뢰합니다. 문서와 코드가 다르면 코드와 `package.json` 스크립트가 기준입니다.
-
-1. 이 파일 (`/README.md`)
-2. 작업 가이드 (`/AGENTS.md`)
-3. 워크스페이스별 README (`pages/www`, `workers/*`, `packages/*`, `services/trailbase`)
-4. 운영 문서 (`/docs/operations/*`)
-5. 참고 기록 (`/docs/reviews/*`, `/TODO`)
-
 ## 워크스페이스 구조
 
 웹:
@@ -111,14 +101,6 @@ TrailBase WASM guest (`services/trailbase/wasm-guest`):
 
 - `npm --prefix services/trailbase/wasm-guest run dev`
 - `npm --prefix services/trailbase/wasm-guest run build`
-
-## Codex 작업 루프
-
-1. `git status --short`로 현재 변경사항 확인
-2. 변경 대상 워크스페이스 하나를 먼저 고정
-3. 해당 워크스페이스 검증 명령만 우선 실행
-4. 필요 시 루트 린트/포맷 실행
-5. 결과를 파일 경로 기준으로 요약
 
 ## 참고 문서
 

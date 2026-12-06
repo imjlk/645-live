@@ -61,7 +61,6 @@ sync_traildepot_static_assets() {
 
   for path in \
     config.textproto \
-    PROMPT.md \
     import-draw-results.ts \
     import-top-store.ts \
     lotto-utils.ts \
