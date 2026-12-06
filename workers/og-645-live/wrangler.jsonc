@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
 	"name": "og-645-live",
+	"account_id": "4b52b10fcdc584e22a0c5cd61d153bbd",
 	"main": "src/index.tsx",
 	"compatibility_date": "2026-09-12",
 	"compatibility_flags": ["nodejs_compat"],
