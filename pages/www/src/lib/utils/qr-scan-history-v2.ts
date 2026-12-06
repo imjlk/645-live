@@ -1173,6 +1173,14 @@ export class QRScanHistoryManagerImpl implements QRScanHistoryManager {
 					lastSyncAt: new Date(),
 				} satisfies QRScanHistoryItem;
 				const existing = existingByTicketHash.get(remoteItem.ticketHash);
+				// A local record that did not upload keeps its newer data and stays
+				// queued for the next sync instead of taking the remote copy.
+				if (
+					existing &&
+					(existing.syncStatus === "pending" ||
+						existing.syncStatus === "failed")
+				)
+					continue;
 				if (existing)
 					await provider.updateItem(existing.id, {
 						...syncedItem,

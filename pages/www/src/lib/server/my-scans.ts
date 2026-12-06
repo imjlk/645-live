@@ -1,12 +1,12 @@
 import type {
 	MyScanListItem,
 	MyScanSummary,
-	MyScanUpsertInput,
 	MyScansListInput,
+	MyScanUpsertInput,
 } from "@645/shared";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { memberScan } from "$lib/db/schema";
+import { and, desc, eq } from "drizzle-orm";
 import type { DrizzleClient } from "$lib/db";
+import { memberScan } from "$lib/db/schema";
 import { isClaimExpired } from "$lib/utils/claim-window.js";
 
 export type MyScansService = ReturnType<typeof createMyScansService>;
@@ -24,9 +24,7 @@ function toIsoString(value: Date | string | null | undefined): string | null {
 	return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-function toListItem(
-	row: typeof memberScan.$inferSelect,
-): MyScanListItem {
+function toListItem(row: typeof memberScan.$inferSelect): MyScanListItem {
 	const effectiveResultStatus =
 		row.claimDeadlineAt && isClaimExpired(row.claimDeadlineAt)
 			? "expired"
@@ -50,6 +48,12 @@ function toListItem(
 		createdAt: toIsoString(row.createdAt) ?? new Date(0).toISOString(),
 		updatedAt: toIsoString(row.updatedAt) ?? new Date(0).toISOString(),
 	};
+}
+
+function parseOptionalDate(value: string | null | undefined): Date | null {
+	if (!value) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function normalizeLimit(limit?: number): number {
@@ -129,13 +133,12 @@ export function createMyScansService(db: DrizzleClient) {
 			const syncedTicketHashes: string[] = [];
 
 			for (const item of dedupedItems) {
-				const scannedAt = new Date(item.scannedAt);
-				const updatedAt = Number.isNaN(scannedAt.getTime())
-					? new Date()
-					: scannedAt;
-				const lastCheckedAt = item.lastCheckedAt
-					? new Date(item.lastCheckedAt)
-					: null;
+				// The row timestamps are required, so an unreadable scan time falls
+				// back to the sync time (unchanged behavior); optional fields use null.
+				const updatedAt = parseOptionalDate(item.scannedAt) ?? new Date();
+				const lastCheckedAt = parseOptionalDate(item.lastCheckedAt);
+				const claimStartAt = parseOptionalDate(item.claimStartAt);
+				const claimDeadlineAt = parseOptionalDate(item.claimDeadlineAt);
 
 				await db
 					.insert(memberScan)
@@ -147,17 +150,10 @@ export function createMyScansService(db: DrizzleClient) {
 						round: item.round ?? null,
 						gamesCount: item.gamesCount ?? null,
 						resultStatus: item.resultStatus,
-						lastCheckedAt:
-							lastCheckedAt && !Number.isNaN(lastCheckedAt.getTime())
-								? lastCheckedAt
-								: null,
+						lastCheckedAt,
 						winningGrade: item.winningGrade ?? null,
-						claimStartAt: item.claimStartAt
-							? new Date(item.claimStartAt)
-							: null,
-						claimDeadlineAt: item.claimDeadlineAt
-							? new Date(item.claimDeadlineAt)
-							: null,
+						claimStartAt,
+						claimDeadlineAt,
 						summary: item.summary,
 						createdAt: updatedAt,
 						updatedAt,
@@ -169,17 +165,10 @@ export function createMyScansService(db: DrizzleClient) {
 							round: item.round ?? null,
 							gamesCount: item.gamesCount ?? null,
 							resultStatus: item.resultStatus,
-							lastCheckedAt:
-								lastCheckedAt && !Number.isNaN(lastCheckedAt.getTime())
-									? lastCheckedAt
-									: null,
+							lastCheckedAt,
 							winningGrade: item.winningGrade ?? null,
-							claimStartAt: item.claimStartAt
-								? new Date(item.claimStartAt)
-								: null,
-							claimDeadlineAt: item.claimDeadlineAt
-								? new Date(item.claimDeadlineAt)
-								: null,
+							claimStartAt,
+							claimDeadlineAt,
 							summary: item.summary,
 							updatedAt,
 						},

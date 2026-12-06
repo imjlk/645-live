@@ -1,7 +1,9 @@
-import type {
-	MyScanListItem,
-	MyScansUpsertPendingResult,
-	MyScanUpsertInput,
+import {
+	fitsMyScanUpsertLimits,
+	MY_SCANS_UPSERT_BATCH_SIZE,
+	type MyScanListItem,
+	type MyScansUpsertPendingResult,
+	type MyScanUpsertInput,
 } from "@645/shared";
 import { browser } from "$app/environment";
 import { createMemberRpcClient } from "$lib/auth/session-rpc";
@@ -72,26 +74,43 @@ class RpcMemberScanSyncStrategy implements QRScanSyncStrategy {
 			return { success: [], failed: [] };
 		}
 
-		const payloadItems: MyScanUpsertInput[] = items.map((item) => ({
-			ticketHash: item.ticketHash,
-			qrData: item.qrData,
-			scannedAt: item.scannedAt.toISOString(),
-			round: item.round ?? null,
-			gamesCount: item.gamesCount ?? null,
-			resultStatus: item.resultStatus,
-			lastCheckedAt: item.lastCheckedAt?.toISOString() ?? null,
-			winningGrade: item.winningGrade ?? null,
-			claimStartAt: item.claimStartAt?.toISOString() ?? null,
-			claimDeadlineAt: item.claimDeadlineAt?.toISOString() ?? null,
-			summary: item.summary,
-		}));
+		const payloadItems: MyScanUpsertInput[] = items
+			.map((item) => ({
+				ticketHash: item.ticketHash,
+				qrData: item.qrData,
+				scannedAt: item.scannedAt.toISOString(),
+				round: item.round ?? null,
+				gamesCount: item.gamesCount ?? null,
+				resultStatus: item.resultStatus,
+				lastCheckedAt: item.lastCheckedAt?.toISOString() ?? null,
+				winningGrade: item.winningGrade ?? null,
+				claimStartAt: item.claimStartAt?.toISOString() ?? null,
+				claimDeadlineAt: item.claimDeadlineAt?.toISOString() ?? null,
+				summary: item.summary,
+			}))
+			// An item outside the server bounds stays local as failed instead of
+			// declining the whole batch on every sync.
+			.filter(fitsMyScanUpsertLimits);
 
-		const result = (await createMemberRpcClient(
-			this.userId,
-		).myScans.upsertPending({
-			items: payloadItems,
-		})) as MyScansUpsertPendingResult;
-		const synced = new Set(result.syncedTicketHashes);
+		const client = createMemberRpcClient(this.userId);
+		const synced = new Set<string>();
+		let firstError: unknown;
+		for (
+			let start = 0;
+			start < payloadItems.length;
+			start += MY_SCANS_UPSERT_BATCH_SIZE
+		) {
+			try {
+				const result = (await client.myScans.upsertPending({
+					items: payloadItems.slice(start, start + MY_SCANS_UPSERT_BATCH_SIZE),
+				})) as MyScansUpsertPendingResult;
+				for (const hash of result.syncedTicketHashes) synced.add(hash);
+			} catch (error) {
+				// Later chunks still upload; report the failure only when nothing did.
+				firstError ??= error;
+			}
+		}
+		if (firstError !== undefined && synced.size === 0) throw firstError;
 
 		return {
 			success: items

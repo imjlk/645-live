@@ -4,6 +4,9 @@
 	"main": "src/index.ts",
 	"compatibility_date": "2025-07-20",
 	"compatibility_flags": ["nodejs_compat"],
+	// Reached only through the AUTH_HASHER service binding of pages/www.
+	"workers_dev": false,
+	"preview_urls": false,
 	"observability": {
 		"logs": {
 			"enabled": true
