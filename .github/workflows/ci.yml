@@ -105,12 +105,6 @@ jobs:
       - name: Build SDK
         run: bun run sdk build
 
-      - name: Check TrailBase adapter
-        run: bun --cwd packages/trailbase-adapter -- type-check
-
-      - name: Test TrailBase adapter
-        run: bun --cwd packages/trailbase-adapter -- test --run
-
   miniapp:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

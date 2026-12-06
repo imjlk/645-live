@@ -37,11 +37,11 @@ endpoint로 전송합니다.
 ## 배포 및 점검
 
 ```bash
-mise exec -- bun run indexnow cf-typegen
-mise exec -- bun run indexnow check
-mise exec -- bun run indexnow test
-mise exec -- bun run indexnow deploy:dry-run
-mise exec -- bun run indexnow deploy
+bun run indexnow cf-typegen
+bun run indexnow check
+bun run indexnow test
+bun run indexnow deploy:dry-run
+bun run indexnow deploy
 ```
 
 배포 전 `INDEXNOW_KEY`, `INDEXNOW_RUN_TOKEN` secret을 Worker에 등록합니다.

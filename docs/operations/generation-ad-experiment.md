@@ -1,6 +1,17 @@
 # Attendance and generation comparison
 
-The current bundle uses `generation-cadence-v3`. Assignment still uses the original v2 50:50 hash, so users do not switch arms when upgrading.
+## Current: `generation-cadence-v4`
+
+The current bundle and server use `generation-cadence-v4` (`apps/toss/src/generation-ad-experiment.ts`, `services/trailbase/miniapp-guest/src/attendance.rs`). Assignment still uses the original v2 50:50 hash, so users do not switch arms when upgrading.
+
+- Both arms share attendance and the first ad gate (after 1–3 generations). Only the recurring interval differs: control 2–8, short 2–5.
+- A v4-enrolled user needs one generation that day before check-in, in either arm. The v3 daily 3–5 target below applies only to users enrolled in v3 and not in v4.
+- The first gate is stored under the v4 key, so each arm starts this phase with the same first-gate distribution and restarting cannot reroll it.
+- `mode: relaxed` switches both arms to the relaxed 5–30 cadence.
+
+Use queries 22–24 for the v4 summary, revenue and skip-efficiency comparison.
+
+## Previous: `generation-cadence-v3`
 
 - Control: each KST day has a stable N in 3–5. Attendance becomes available after N successful generation requests that day. The server validates the existing generation-request ledger; deleting a public generation or replaying a request cannot change this count.
 - The control's first and subsequent local ad intervals use that day's N plus an independent M in 2–5. The ad is offered before the next generation after the drawn interval is consumed. A pending interval survives midnight, restarts and daily target changes. Consequently tomorrow's attendance does not necessarily require an ad. On first enrollment, already completed generations that day count toward the initial interval.

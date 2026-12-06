@@ -75,13 +75,6 @@ const rules = [
 	["packages/cli/", ["bun run cli check"]],
 	["packages/og-image-core/", og],
 	["workers/og-645-live/", og],
-	[
-		"packages/trailbase-adapter/",
-		[
-			"bun --cwd packages/trailbase-adapter -- type-check",
-			"bun --cwd packages/trailbase-adapter -- test --run",
-		],
-	],
 	["packages/lotto-core/", miniapp],
 	["apps/toss/", miniapp],
 	["scripts/miniapp/", miniapp],
