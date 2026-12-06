@@ -7,20 +7,43 @@
 
 ## 문서 우선순위
 
-문서가 충돌하면 아래 순서로 신뢰합니다.
+문서가 서로 다르면 아래 순서로 신뢰합니다. 문서와 코드가 다르면 코드와 `package.json` 스크립트가 기준입니다.
 
 1. 이 파일 (`/README.md`)
 2. 작업 가이드 (`/AGENTS.md`)
-3. 패키지별 README (`/pages/www/README.md`, `/workers/og-645-live/README.md`, `/services/trailbase/README.md`)
-4. 레거시 문서 (`/_docs/**`, `/TODO`)
+3. 워크스페이스별 README (`pages/www`, `workers/*`, `packages/*`, `services/trailbase`)
+4. 운영 문서 (`/docs/operations/*`)
+5. 참고 기록 (`/docs/reviews/*`, `/TODO`)
 
 ## 워크스페이스 구조
 
-- `pages/www`: SvelteKit 웹 앱 (Cloudflare Pages 배포 대상)
-- `workers/og-645-live`: OG 이미지 생성 Worker
+웹:
+
+- `pages/www`: SvelteKit 웹 앱 (Cloudflare Pages)
+- `packages/api`: 웹 RPC 라우터
+- `packages/shared`: 웹·RPC 공용 계약과 타입 (typia)
+- `packages/sdk`, `packages/cli`: 645.live 공개 API용 SDK와 CLI
 - `packages/og-image-core`: OG 이미지 공용 렌더링 로직
-- `packages/trailbase-adapter`: TrailBase 어댑터 패키지
-- `services/trailbase`: TrailBase depot/wasm/runtime 파일
+- `packages/trailbase-adapter`: TrailBase 클라이언트 어댑터
+
+Workers:
+
+- `workers/og-645-live`: OG 이미지 생성
+- `workers/indexnow-645-live`: IndexNow 제출
+- `workers/news-scheduler-645-live`: 뉴스 생성 스케줄
+- `workers/auth-hasher-645-live`: 웹 로그인용 비밀번호 해시 (서비스 바인딩 전용)
+
+토스 미니앱:
+
+- `apps/toss`: 645 번호 생성기 WebView 앱
+- `packages/lotto-core`: 미니앱 공용 로또 로직
+- `vendor/trailbase-apps-in-toss-kit`: 앱인토스 키트 (git submodule)
+
+백엔드와 운영:
+
+- `services/trailbase`: TrailBase depot, 미니앱 Rust guest(`miniapp-guest`), 웹 wasm guest, 운영 스크립트
+- `scripts/`: 뉴스 생성(`news`), 정적 데이터(`ssg`), SEO·IndexNow(`seo`), 미니앱 릴리스·스모크(`miniapp`)
+- `docs/operations`: 운영 런북
 
 ## 빠른 시작
 
@@ -33,6 +56,7 @@
 실행 순서:
 
 ```bash
+git submodule update --init --recursive
 bun install
 cp pages/www/.env.example pages/www/.env
 cp workers/og-645-live/.env.example workers/og-645-live/.env
@@ -60,15 +84,28 @@ bun run og dev
 웹 앱 (`pages/www`):
 
 - `bun run www dev`
+- `bun run www check` (`TRAILBASE_URL`, `PUBLIC_TRAILBASE_URL` 필요: `.env` 또는 환경 변수)
 - `bun run www build`
-- `bun run www check`
-- `bun run www deploy`
+- `bun run www test:e2e`
 - `bun run www db:push`
 
-OG Worker (`workers/og-645-live`):
+Workers:
 
-- `bun run og dev`
-- `bun run og deploy`
+- `bun run og dev` / `bun run og check` / `bun run og test`
+- `bun run indexnow dev` / `bun run indexnow test`
+- `bun run --cwd workers/news-scheduler-645-live check`
+
+토스 미니앱:
+
+- `bun run toss dev`
+- `bun run miniapp:check`, `bun run miniapp:test`
+- `bun run miniapp:wasm`: Rust guest 빌드
+- `bun run miniapp:smoke`: 로컬 TrailBase 스모크
+
+SDK·CLI:
+
+- `bun run sdk check` / `bun run sdk build`
+- `bun run cli check`
 
 TrailBase WASM guest (`services/trailbase/wasm-guest`):
 
@@ -83,7 +120,7 @@ TrailBase WASM guest (`services/trailbase/wasm-guest`):
 4. 필요 시 루트 린트/포맷 실행
 5. 결과를 파일 경로 기준으로 요약
 
-## 레거시 문서 안내
+## 참고 문서
 
-`/_docs/README.md`를 먼저 읽고 레거시 문서의 목적을 확인하세요.  
-`/_docs/articles/*`와 `/TODO`는 운영 히스토리/아이디어 성격이며, 현재 구현의 단일 기준 문서가 아닙니다.
+- `/docs/operations/*`: 뉴스 백필, IndexNow, 광고·출석 실험 등 운영 절차
+- `/docs/reviews/*`, `/TODO`: 과거 검토 기록과 백로그 메모로, 현재 구현의 기준 문서는 아닙니다.
