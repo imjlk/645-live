@@ -4,8 +4,8 @@
  * Follows design system patterns and accessibility best practices
  */
 
-import type { ButtonProps } from "$lib/types/components";
 import { createEventDispatcher } from "svelte";
+import type { ButtonProps } from "$lib/types/components";
 
 const dispatch = createEventDispatcher<{
 	click: MouseEvent;

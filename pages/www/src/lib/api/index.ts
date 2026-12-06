@@ -1,9 +1,9 @@
-import { env } from "$env/dynamic/private";
-import { type DrizzleClient, createDrizzleClient } from "$lib/db";
-import { verification } from "$lib/db/schema";
 import { desc } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { env } from "$env/dynamic/private";
+import { createDrizzleClient, type DrizzleClient } from "$lib/db";
+import { verification } from "$lib/db/schema";
 
 export const Task = z.object({
 	id: z.string().uuid(),

@@ -1,7 +1,7 @@
+import { appContract } from "@645/shared";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { appContract } from "@645/shared";
 
 const rpcUrl =
 	typeof window === "undefined"

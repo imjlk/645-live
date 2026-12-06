@@ -1,5 +1,5 @@
-import { executeAuthJsonAction } from "$lib/server/auth-request";
 import { redirect } from "@sveltejs/kit";
+import { executeAuthJsonAction } from "$lib/server/auth-request";
 import type { RequestHandler } from "./$types";
 
 export const POST: RequestHandler = async (event) => {

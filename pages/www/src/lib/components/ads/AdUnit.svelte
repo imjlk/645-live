@@ -1,6 +1,6 @@
 <script lang="ts">
-import { resolve } from "$app/paths";
 import { onMount } from "svelte";
+import { resolve } from "$app/paths";
 import { trackEvent } from "$lib/utils/analytics";
 
 let {

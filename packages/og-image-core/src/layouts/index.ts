@@ -29,12 +29,12 @@ export const getAvailableLayouts = (): LayoutType[] => {
 	return Object.keys(layoutRegistry) as LayoutType[];
 };
 
-export * from "./default.js";
-export * from "./centered.js";
-export * from "./minimal.js";
 export * from "./blog.js";
+export * from "./centered.js";
+export * from "./default.js";
+export * from "./event.js";
+export * from "./hero.js";
+export * from "./minimal.js";
 export * from "./news.js";
 export * from "./product.js";
-export * from "./hero.js";
 export * from "./testimonial.js";
-export * from "./event.js";

@@ -1,5 +1,5 @@
 import { DISCOVERY_PATHS } from "$lib/agent/content";
-import { SITE_ORIGIN, absoluteUrl } from "$lib/seo/index.js";
+import { absoluteUrl, SITE_ORIGIN } from "$lib/seo/index.js";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
@@ -38,7 +38,8 @@ export const GET: RequestHandler = async () => {
 	return new Response(JSON.stringify(body), {
 		headers: {
 			"content-type": "application/linkset+json; charset=utf-8",
-			"cache-control": "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
+			"cache-control":
+				"public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
 		},
 	});
 };

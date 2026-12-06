@@ -1,9 +1,9 @@
 import {
+	absoluteUrl,
 	SITE_GITHUB,
 	SITE_NAME,
 	SITE_ORIGIN,
 	SITE_TWITTER,
-	absoluteUrl,
 } from "$lib/seo/index.js";
 
 export type AgentTable = {
@@ -183,12 +183,14 @@ function getCommonLinks(): AgentLink[] {
 		{
 			label: "MCP 엔드포인트",
 			href: DISCOVERY_PATHS.mcp,
-			description: "같은 도메인에서 제공하는 WebMCP/원격 MCP 탐색 엔드포인트입니다.",
+			description:
+				"같은 도메인에서 제공하는 WebMCP/원격 MCP 탐색 엔드포인트입니다.",
 		},
 		{
 			label: "운영 기준",
 			href: DISCOVERY_PATHS.methodology,
-			description: "공식 결과와 스캔 파생 신호를 어떻게 함께 보여주는지 설명합니다.",
+			description:
+				"공식 결과와 스캔 파생 신호를 어떻게 함께 보여주는지 설명합니다.",
 		},
 	];
 }
@@ -197,7 +199,8 @@ export function getHomePageContent(): AgentPage {
 	return {
 		key: "home",
 		eyebrow: "로또 6/45 통계 인사이트",
-		title: "645.live는 로또 6/45 실시간 스캔, QR 확인, 통계를 한곳에서 보는 플랫폼입니다.",
+		title:
+			"645.live는 로또 6/45 실시간 스캔, QR 확인, 통계를 한곳에서 보는 플랫폼입니다.",
 		description:
 			"645.live는 공식 결과 스냅샷, TrailBase 기반 통계, QR 당첨 확인, 회원 스캔 흐름을 통해 로또 6/45 데이터를 더 쉽게 이해할 수 있도록 돕습니다.",
 		intro: [
@@ -274,13 +277,41 @@ export function getAgentHomePageContent(): AgentPage {
 				table: {
 					headers: ["Surface", "URL", "Purpose"],
 					rows: [
-						["Developer docs", absoluteUrl(DISCOVERY_PATHS.docs), "Human-readable API and integration guide"],
-						["OpenAPI", absoluteUrl(DISCOVERY_PATHS.openApi), "Machine-readable REST description"],
-						["API catalog", absoluteUrl(DISCOVERY_PATHS.apiCatalog), "RFC 9727 API discovery document"],
-						["Recent draws", absoluteUrl(DISCOVERY_PATHS.recentDraws), "Latest Korean Lotto 6/45 snapshots"],
-						["Stats overview", absoluteUrl(DISCOVERY_PATHS.statsOverview), "Summary of TrailBase-backed statistics"],
-						["MCP endpoint", absoluteUrl(DISCOVERY_PATHS.mcp), "Remote MCP / WebMCP discovery"],
-						["Status", absoluteUrl(DISCOVERY_PATHS.apiStatus), "Machine-readable health surface"],
+						[
+							"Developer docs",
+							absoluteUrl(DISCOVERY_PATHS.docs),
+							"Human-readable API and integration guide",
+						],
+						[
+							"OpenAPI",
+							absoluteUrl(DISCOVERY_PATHS.openApi),
+							"Machine-readable REST description",
+						],
+						[
+							"API catalog",
+							absoluteUrl(DISCOVERY_PATHS.apiCatalog),
+							"RFC 9727 API discovery document",
+						],
+						[
+							"Recent draws",
+							absoluteUrl(DISCOVERY_PATHS.recentDraws),
+							"Latest Korean Lotto 6/45 snapshots",
+						],
+						[
+							"Stats overview",
+							absoluteUrl(DISCOVERY_PATHS.statsOverview),
+							"Summary of TrailBase-backed statistics",
+						],
+						[
+							"MCP endpoint",
+							absoluteUrl(DISCOVERY_PATHS.mcp),
+							"Remote MCP / WebMCP discovery",
+						],
+						[
+							"Status",
+							absoluteUrl(DISCOVERY_PATHS.apiStatus),
+							"Machine-readable health surface",
+						],
 					],
 				},
 			},
@@ -293,7 +324,10 @@ export function getAgentHomePageContent(): AgentPage {
 					{ label: "Agent Manifest", href: DISCOVERY_PATHS.agentManifest },
 					{ label: "Agent Card", href: DISCOVERY_PATHS.agentCard },
 					{ label: "MCP Server Card", href: DISCOVERY_PATHS.mcpServerCard },
-					{ label: "Agent Skills Index", href: DISCOVERY_PATHS.agentSkillsIndex },
+					{
+						label: "Agent Skills Index",
+						href: DISCOVERY_PATHS.agentSkillsIndex,
+					},
 				],
 			},
 		],
@@ -328,10 +362,22 @@ export function getDocsPageContent(): AgentPage {
 					rows: [
 						["GET", DISCOVERY_PATHS.recentDraws, "최근 로또 6/45 회차 스냅샷"],
 						["GET", "/api/lotto-draws/{round}.json", "단일 회차 구조화 스냅샷"],
-						["GET", DISCOVERY_PATHS.statsOverview, "기존 TrailBase 기반 서비스에서 만든 통계 허브 요약"],
-						["GET", DISCOVERY_PATHS.authProviders, "현재 활성화된 Better Auth 로그인 제공자 목록"],
+						[
+							"GET",
+							DISCOVERY_PATHS.statsOverview,
+							"기존 TrailBase 기반 서비스에서 만든 통계 허브 요약",
+						],
+						[
+							"GET",
+							DISCOVERY_PATHS.authProviders,
+							"현재 활성화된 Better Auth 로그인 제공자 목록",
+						],
 						["GET", DISCOVERY_PATHS.apiStatus, "기계 판독용 서비스 상태 문서"],
-						["GET", DISCOVERY_PATHS.openApi, "공개 REST 인터페이스용 OpenAPI 설명서"],
+						[
+							"GET",
+							DISCOVERY_PATHS.openApi,
+							"공개 REST 인터페이스용 OpenAPI 설명서",
+						],
 					],
 				},
 			},
@@ -357,11 +403,31 @@ export function getDocsPageContent(): AgentPage {
 			{
 				title: "관련 자료",
 				links: [
-					{ label: "에이전트 보기", href: "/?mode=agent", description: "AI 중심 요약 화면" },
-					{ label: "API 카탈로그", href: DISCOVERY_PATHS.apiCatalog, description: "RFC 9727 디스커버리 문서" },
-					{ label: "운영 기준", href: DISCOVERY_PATHS.methodology, description: "공식 결과와 스캔 파생 데이터를 함께 해석하는 방식" },
-					{ label: "요금 정보", href: DISCOVERY_PATHS.pricing, description: "기계 판독용 플랜 정보" },
-					{ label: "문의", href: DISCOVERY_PATHS.contact, description: "공개 지원 채널과 이슈 제보 경로" },
+					{
+						label: "에이전트 보기",
+						href: "/?mode=agent",
+						description: "AI 중심 요약 화면",
+					},
+					{
+						label: "API 카탈로그",
+						href: DISCOVERY_PATHS.apiCatalog,
+						description: "RFC 9727 디스커버리 문서",
+					},
+					{
+						label: "운영 기준",
+						href: DISCOVERY_PATHS.methodology,
+						description: "공식 결과와 스캔 파생 데이터를 함께 해석하는 방식",
+					},
+					{
+						label: "요금 정보",
+						href: DISCOVERY_PATHS.pricing,
+						description: "기계 판독용 플랜 정보",
+					},
+					{
+						label: "문의",
+						href: DISCOVERY_PATHS.contact,
+						description: "공개 지원 채널과 이슈 제보 경로",
+					},
 				],
 			},
 		],
@@ -443,7 +509,8 @@ export function getMethodologyPageContent(): AgentPage {
 	return {
 		key: "methodology",
 		eyebrow: "운영 기준",
-		title: "645.live는 공식 로또 6/45 결과와 스캔 파생 신호를 어떻게 함께 보여주나",
+		title:
+			"645.live는 공식 로또 6/45 결과와 스캔 파생 신호를 어떻게 함께 보여주나",
 		description:
 			"645.live는 공식 로또 6/45 추첨 결과를 당첨 정보의 기준으로 삼고, 스캔 파생 데이터는 사용자 관심과 단기 주목 흐름을 이해하기 위한 보조 신호로 사용합니다.",
 		intro: [
@@ -537,7 +604,10 @@ export function getAgentPageForRequest(url: URL): AgentPage | null {
 		return getHomePageContent();
 	}
 
-	if (url.pathname === DISCOVERY_PATHS.docs || url.pathname === DISCOVERY_PATHS.developers) {
+	if (
+		url.pathname === DISCOVERY_PATHS.docs ||
+		url.pathname === DISCOVERY_PATHS.developers
+	) {
 		return getDocsPageContent();
 	}
 
@@ -596,7 +666,9 @@ export function serializeAgentPageMarkdown(page: AgentPage): string {
 		}
 
 		for (const link of section.links ?? []) {
-			const href = isAbsoluteHref(link.href) ? link.href : absoluteUrl(link.href);
+			const href = isAbsoluteHref(link.href)
+				? link.href
+				: absoluteUrl(link.href);
 			const suffix = link.description ? ` - ${link.description}` : "";
 			lines.push(`- [${link.label}](${href})${suffix}`);
 		}
@@ -774,35 +846,43 @@ export function getMcpServerCard() {
 		tools: [
 			{
 				name: "get_recent_draws",
-				description: "Get recent Korean Lotto 6/45 draw snapshots with claim deadline data.",
+				description:
+					"Get recent Korean Lotto 6/45 draw snapshots with claim deadline data.",
 			},
 			{
 				name: "get_draw",
-				description: "Get a single Korean Lotto 6/45 draw snapshot by round number.",
+				description:
+					"Get a single Korean Lotto 6/45 draw snapshot by round number.",
 			},
 			{
 				name: "get_stats_overview",
-				description: "Get the public TrailBase-backed 645.live statistics overview.",
+				description:
+					"Get the public TrailBase-backed 645.live statistics overview.",
 			},
 			{
 				name: "get_auth_options",
-				description: "Get the current Better Auth-backed sign-in options that 645.live exposes publicly.",
+				description:
+					"Get the current Better Auth-backed sign-in options that 645.live exposes publicly.",
 			},
 			{
 				name: "get_status",
-				description: "Get the machine-readable status document for the public 645.live agent surface.",
+				description:
+					"Get the machine-readable status document for the public 645.live agent surface.",
 			},
 			{
 				name: "get_my_scan_summary",
-				description: "Get the signed-in user's member scan summary using the existing Better Auth session cookie.",
+				description:
+					"Get the signed-in user's member scan summary using the existing Better Auth session cookie.",
 			},
 			{
 				name: "list_my_scans",
-				description: "List recent signed-in member scans using the existing Better Auth session cookie.",
+				description:
+					"List recent signed-in member scans using the existing Better Auth session cookie.",
 			},
 			{
 				name: "upsert_pending_scans",
-				description: "Persist pending member scans for the signed-in user through the existing Better Auth and TrailBase workflow.",
+				description:
+					"Persist pending member scans for the signed-in user through the existing Better Auth and TrailBase workflow.",
 			},
 		],
 		serverInfo: {
@@ -838,14 +918,16 @@ export function getMcpServerCard() {
 	};
 }
 
-export function getAgentSkillMarkdown(slug: AgentSkillDefinition["slug"]): string {
+export function getAgentSkillMarkdown(
+	slug: AgentSkillDefinition["slug"],
+): string {
 	const skill = AGENT_SKILLS.find((item) => item.slug === slug);
 	if (!skill) {
 		throw new Error(`Unknown agent skill: ${slug}`);
 	}
 
-		return [
-			`# ${skill.name}`,
+	return [
+		`# ${skill.name}`,
 		"",
 		skill.description,
 		"",

@@ -43,14 +43,8 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Biome on changed files
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          git diff -z --name-only --diff-filter=d --ignore-submodules=all "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed.txt"
-          xargs -0 -r -a "$RUNNER_TEMP/changed.txt" bunx biome ci --no-errors-on-unmatched --files-ignore-unknown=true --
+      - name: Biome
+        run: bunx biome ci .
 
       - name: Repository invariants
         run: bun test scripts/repo-checks

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { LIVE_COUNT_MOTION_MS } from "@645/lotto-core";
+
 interface Props {
 	ballNumber?: number;
 	number?: number;

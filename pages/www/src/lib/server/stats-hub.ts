@@ -1,4 +1,5 @@
 import {
+	type ACStat,
 	getBonusAnalysis,
 	getLatestRoundInfo,
 	getNumberStats,
@@ -6,7 +7,6 @@ import {
 	getRecentColorStats,
 	getRecentOddEvenStats,
 	getStatsForAnalysisType,
-	type ACStat,
 	type HighLowStat,
 	type OddEvenStat,
 } from "$lib/trailbase/stats";
@@ -24,7 +24,11 @@ function getRecordNumber(record: unknown, key: string): number {
 	return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-function getDominantPattern(records: unknown[], leftKey: string, rightKey: string): string {
+function getDominantPattern(
+	records: unknown[],
+	leftKey: string,
+	rightKey: string,
+): string {
 	const counts = new Map<string, number>();
 
 	for (const record of records) {
@@ -34,7 +38,9 @@ function getDominantPattern(records: unknown[], leftKey: string, rightKey: strin
 		counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
 
-	return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "3:3";
+	return (
+		Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "3:3"
+	);
 }
 
 function countExtremePatterns(
@@ -59,8 +65,16 @@ function buildRecent10Summary(
 	oddEvenStats: OddEvenStat[],
 	highLowStats: HighLowStat[],
 ): string {
-	const dominantOddEven = getDominantPattern(oddEvenStats, "odd_count", "even_count");
-	const dominantHighLow = getDominantPattern(highLowStats, "low_count", "high_count");
+	const dominantOddEven = getDominantPattern(
+		oddEvenStats,
+		"odd_count",
+		"even_count",
+	);
+	const dominantHighLow = getDominantPattern(
+		highLowStats,
+		"low_count",
+		"high_count",
+	);
 	const extremeCount =
 		countExtremePatterns(oddEvenStats, "odd_count", "even_count") +
 		countExtremePatterns(highLowStats, "low_count", "high_count");
@@ -72,8 +86,16 @@ function buildRecent50Summary(
 	oddEvenStats: OddEvenStat[],
 	highLowStats: HighLowStat[],
 ): string {
-	const dominantOddEven = getDominantPattern(oddEvenStats, "odd_count", "even_count");
-	const dominantHighLow = getDominantPattern(highLowStats, "low_count", "high_count");
+	const dominantOddEven = getDominantPattern(
+		oddEvenStats,
+		"odd_count",
+		"even_count",
+	);
+	const dominantHighLow = getDominantPattern(
+		highLowStats,
+		"low_count",
+		"high_count",
+	);
 
 	return `최근 50회에서는 홀짝 ${dominantOddEven}, 고저 ${dominantHighLow} 조합이 상대적으로 자주 나타났습니다. 한쪽으로 크게 치우친 조합은 중심 패턴이 아니었습니다.`;
 }
@@ -85,7 +107,9 @@ function buildRecent100Summary(acStats: ACStat[]): string {
 		distribution[classifyAcRange(stat.ac_value)] += 1;
 	}
 
-	const dominantBucket = Object.entries(distribution).sort((a, b) => b[1] - a[1])[0]?.[0];
+	const dominantBucket = Object.entries(distribution).sort(
+		(a, b) => b[1] - a[1],
+	)[0]?.[0];
 
 	if (dominantBucket === "high") {
 		return "AC값은 중간 이상 복잡도 구간이 중심이었고, 번호 간격이 비교적 고르게 퍼진 조합이 많았습니다.";
@@ -216,7 +240,11 @@ export async function getStatsHubData() {
 				),
 				recent50: buildRecent50Summary(oddEven50, highLow50),
 				recent100: buildRecent100Summary(ac100),
-				overall: buildOverallSummary(totalRounds, topNumberStats, bottomNumberStats),
+				overall: buildOverallSummary(
+					totalRounds,
+					topNumberStats,
+					bottomNumberStats,
+				),
 			},
 		};
 	} catch (error) {

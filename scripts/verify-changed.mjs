@@ -6,7 +6,6 @@
 //   bun run verify:changed            # against origin/main
 //   bun run verify:changed -- --base main --dry-run
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -122,12 +121,9 @@ for (const file of changed) {
 	const rule = rules.find(([prefix]) => file.startsWith(prefix));
 	for (const command of rule?.[1] ?? []) commands.add(command);
 }
-// Always: repository invariants, then Biome on the changed files. Filenames go to Biome as arguments, never through a shell.
+// Always: repository invariants and Biome over the whole repository (fast).
 commands.add("bun test scripts/repo-checks");
-// Regular files only: a submodule path is a directory Biome would walk.
-const present = changed.filter(
-	(file) => existsSync(file) && statSync(file).isFile(),
-);
+commands.add("bunx biome ci .");
 
 console.log(`${changed.length} changed file(s) since ${base}`);
 const failed = [];
@@ -136,21 +132,6 @@ for (const command of commands) {
 	if (dryRun) continue;
 	const result = spawnSync(command, { stdio: "inherit", shell: true });
 	if (result.status !== 0) failed.push(command);
-}
-if (present.length) {
-	const biome = [
-		"biome",
-		"ci",
-		"--no-errors-on-unmatched",
-		"--files-ignore-unknown=true",
-		"--",
-		...present,
-	];
-	console.log(`\n$ bunx biome ci <${present.length} changed file(s)>`);
-	if (!dryRun) {
-		const result = spawnSync("bunx", biome, { stdio: "inherit" });
-		if (result.status !== 0) failed.push("biome ci (changed files)");
-	}
 }
 if (failed.length) {
 	console.error(`\nFailed:\n${failed.map((c) => `  ${c}`).join("\n")}`);

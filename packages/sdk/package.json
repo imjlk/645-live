@@ -8,12 +8,23 @@
 	"exports": {
 		".": "./src/index.ts"
 	},
-	"files": ["dist", "src", "README.md"],
+	"files": [
+		"dist",
+		"src",
+		"README.md"
+	],
 	"scripts": {
 		"build": "rm -rf dist && bunx tsc -p tsconfig.json",
 		"check": "bunx tsc --noEmit -p tsconfig.json"
 	},
-	"keywords": ["645.live", "lotto", "lottery", "sdk", "typescript", "javascript"],
+	"keywords": [
+		"645.live",
+		"lotto",
+		"lottery",
+		"sdk",
+		"typescript",
+		"javascript"
+	],
 	"author": "645.live",
 	"license": "MIT",
 	"publishConfig": {

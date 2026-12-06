@@ -43,7 +43,12 @@ const sizeClasses: Record<string, string> = {
 };
 
 const classes = $derived.by(() =>
-	[baseClass, variantClasses[variant] || "", sizeClasses[size] || "", customClass]
+	[
+		baseClass,
+		variantClasses[variant] || "",
+		sizeClasses[size] || "",
+		customClass,
+	]
 		.filter(Boolean)
 		.join(" "),
 );

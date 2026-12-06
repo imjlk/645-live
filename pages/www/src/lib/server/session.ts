@@ -43,5 +43,6 @@ export const toPublicSession = (value: unknown): PublicSession | null => {
 	};
 };
 
-export const toPublicUser = (session: PublicSession | null): PublicUser | null =>
-	session?.user ?? null;
+export const toPublicUser = (
+	session: PublicSession | null,
+): PublicUser | null => session?.user ?? null;

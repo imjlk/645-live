@@ -5,106 +5,110 @@
   - 설치 상태 추적
 -->
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { browser } from "$app/environment";
+import { onMount } from "svelte";
+import { browser } from "$app/environment";
 
-	let showInstallPrompt = $state(false);
-	let deferredPrompt: any = $state(null);
-	let isInstalled = $state(false);
-	let isInstallable = $state(false);
+let showInstallPrompt = $state(false);
+let deferredPrompt: any = $state(null);
+let isInstalled = $state(false);
+let isInstallable = $state(false);
 
-	onMount(() => {
-		if (!browser) return;
+onMount(() => {
+	if (!browser) return;
 
-		// PWA 설치 가능 여부 확인
-		const checkInstallability = () => {
-			// 이미 설치된 PWA인지 확인 (standalone 모드)
-			if (window.matchMedia("(display-mode: standalone)").matches) {
-				isInstalled = true;
-				return;
-			}
-
-			// iOS Safari의 경우
-			if ((window.navigator as any).standalone === true) {
-				isInstalled = true;
-				return;
-			}
-
-			// Android Chrome의 beforeinstallprompt 이벤트 리스너
-			window.addEventListener("beforeinstallprompt", (e) => {
-				e.preventDefault();
-				deferredPrompt = e;
-				isInstallable = true;
-				
-				// 처음 방문하거나 이전에 설치를 거부하지 않았다면 프롬프트 표시
-				const hasDeclined = localStorage.getItem("pwa-install-declined");
-				const installCount = parseInt(localStorage.getItem("pwa-prompt-count") || "0");
-				
-				if (!hasDeclined && installCount < 3) {
-					setTimeout(() => {
-						showInstallPrompt = true;
-						localStorage.setItem("pwa-prompt-count", (installCount + 1).toString());
-					}, 5000); // 5초 후 표시
-				}
-			});
-
-			// 설치 완료 감지
-			window.addEventListener("appinstalled", () => {
-				isInstalled = true;
-				showInstallPrompt = false;
-				localStorage.removeItem("pwa-install-declined");
-				localStorage.removeItem("pwa-prompt-count");
-			});
-		};
-
-		checkInstallability();
-
-		// Service Worker 등록 상태 확인
-		if ("serviceWorker" in navigator) {
-			navigator.serviceWorker.ready.then(() => {
-			});
+	// PWA 설치 가능 여부 확인
+	const checkInstallability = () => {
+		// 이미 설치된 PWA인지 확인 (standalone 모드)
+		if (window.matchMedia("(display-mode: standalone)").matches) {
+			isInstalled = true;
+			return;
 		}
 
-		// 페이지 가시성 변화 감지 (앱이 설치되었는지 재확인)
-		document.addEventListener("visibilitychange", () => {
-			if (!document.hidden) {
-				checkInstallability();
+		// iOS Safari의 경우
+		if ((window.navigator as any).standalone === true) {
+			isInstalled = true;
+			return;
+		}
+
+		// Android Chrome의 beforeinstallprompt 이벤트 리스너
+		window.addEventListener("beforeinstallprompt", (e) => {
+			e.preventDefault();
+			deferredPrompt = e;
+			isInstallable = true;
+
+			// 처음 방문하거나 이전에 설치를 거부하지 않았다면 프롬프트 표시
+			const hasDeclined = localStorage.getItem("pwa-install-declined");
+			const installCount = parseInt(
+				localStorage.getItem("pwa-prompt-count") || "0",
+			);
+
+			if (!hasDeclined && installCount < 3) {
+				setTimeout(() => {
+					showInstallPrompt = true;
+					localStorage.setItem(
+						"pwa-prompt-count",
+						(installCount + 1).toString(),
+					);
+				}, 5000); // 5초 후 표시
 			}
 		});
-	});
 
-	const handleInstall = async () => {
-		if (!deferredPrompt) return;
-
-		try {
-			deferredPrompt.prompt();
-			const { outcome } = await deferredPrompt.userChoice;
-			
-			if (outcome === "accepted") {
-			} else {
-				localStorage.setItem("pwa-install-declined", "true");
-			}
-			
-			deferredPrompt = null;
+		// 설치 완료 감지
+		window.addEventListener("appinstalled", () => {
+			isInstalled = true;
 			showInstallPrompt = false;
-		} catch (error) {
-			console.error("PWA 설치 오류:", error);
+			localStorage.removeItem("pwa-install-declined");
+			localStorage.removeItem("pwa-prompt-count");
+		});
+	};
+
+	checkInstallability();
+
+	// Service Worker 등록 상태 확인
+	if ("serviceWorker" in navigator) {
+		navigator.serviceWorker.ready.then(() => {});
+	}
+
+	// 페이지 가시성 변화 감지 (앱이 설치되었는지 재확인)
+	document.addEventListener("visibilitychange", () => {
+		if (!document.hidden) {
+			checkInstallability();
 		}
-	};
+	});
+});
 
-	const handleDismiss = () => {
+const handleInstall = async () => {
+	if (!deferredPrompt) return;
+
+	try {
+		deferredPrompt.prompt();
+		const { outcome } = await deferredPrompt.userChoice;
+
+		if (outcome === "accepted") {
+		} else {
+			localStorage.setItem("pwa-install-declined", "true");
+		}
+
+		deferredPrompt = null;
 		showInstallPrompt = false;
-		localStorage.setItem("pwa-install-declined", "true");
-	};
+	} catch (error) {
+		console.error("PWA 설치 오류:", error);
+	}
+};
 
-	const showManualInstallGuide = () => {
-		const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-		const message = isIOS
-			? "Safari 메뉴 → '홈 화면에 추가'를 선택하여 앱을 설치할 수 있습니다."
-			: "브라우저 메뉴에서 '홈 화면에 추가' 또는 '앱 설치'를 선택하세요.";
-		
-		alert(message);
-	};
+const handleDismiss = () => {
+	showInstallPrompt = false;
+	localStorage.setItem("pwa-install-declined", "true");
+};
+
+const showManualInstallGuide = () => {
+	const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+	const message = isIOS
+		? "Safari 메뉴 → '홈 화면에 추가'를 선택하여 앱을 설치할 수 있습니다."
+		: "브라우저 메뉴에서 '홈 화면에 추가' 또는 '앱 설치'를 선택하세요.";
+
+	alert(message);
+};
 </script>
 
 {#if showInstallPrompt && !isInstalled}

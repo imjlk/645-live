@@ -1,10 +1,10 @@
 <script lang="ts">
-	let {
-		type = 'bar',
-		title = '데이터 차트',
-		description = '차트 데이터가 준비되면 시각화가 여기에 표시됩니다.',
-		class: customClass = ''
-	} = $props();
+let {
+	type = "bar",
+	title = "데이터 차트",
+	description = "차트 데이터가 준비되면 시각화가 여기에 표시됩니다.",
+	class: customClass = "",
+} = $props();
 </script>
 
 <div class={`not-prose card bg-base-200 border border-base-300 ${customClass}`.trim()}>
