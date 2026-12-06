@@ -158,9 +158,9 @@
     },
     "vendor/trailbase-apps-in-toss-kit/packages/ait-core": {
       "name": "@trailbase-apps-in-toss-kit/ait-core",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "dependencies": {
-        "@ait-kit/sdk": "0.7.0",
+        "@ait-kit/sdk": "0.8.0",
       },
       "peerDependencies": {
         "@trailbase-apps-in-toss-kit/trailbase-client": "workspace:*",
@@ -168,9 +168,9 @@
     },
     "vendor/trailbase-apps-in-toss-kit/packages/ait-web": {
       "name": "@trailbase-apps-in-toss-kit/ait-web",
-      "version": "0.5.0",
+      "version": "0.8.0",
       "dependencies": {
-        "@ait-kit/sdk": "0.7.0",
+        "@ait-kit/sdk": "0.8.0",
         "@trailbase-apps-in-toss-kit/ait-core": "workspace:*",
       },
       "peerDependencies": {
@@ -266,7 +266,7 @@
 
     "@645live/sdk": ["@645live/sdk@workspace:packages/sdk"],
 
-    "@ait-kit/sdk": ["@ait-kit/sdk@0.7.0", "", { "peerDependencies": { "@apps-in-toss/framework": ">=2.10.10", "@apps-in-toss/web-framework": ">=3.4.0" }, "optionalPeers": ["@apps-in-toss/framework", "@apps-in-toss/web-framework"] }, "sha512-Tw7g9OEiT1bFX141fzt5IkMwaqnxDdgQw98DHEtSXOr8XFF4TjR6aqHb0W/6d1MLYWYqjb8YCgVApCLMwnV0YA=="],
+    "@ait-kit/sdk": ["@ait-kit/sdk@0.8.0", "", { "peerDependencies": { "@apps-in-toss/framework": ">=2.10.10", "@apps-in-toss/web-framework": ">=3.4.0" }, "optionalPeers": ["@apps-in-toss/framework", "@apps-in-toss/web-framework"] }, "sha512-ivirh4u6r9MV60kaBxajAQMiQWxCJxr+UhUdTcXIX3D3xnbSoui2eV+UGZvc7ssqQUNsDMai+NWhC/fc+pktCg=="],
 
     "@apps-in-toss/ait-format": ["@apps-in-toss/ait-format@1.0.0", "", { "dependencies": { "@apps-in-toss/ait-format-proto": "^1.0.0", "fflate": "^0.8.2" } }, "sha512-1no0CXOhPEeSCrGduT37KMmCqA6irhowXa0S7AaPHb4RQSHGioR3wvvD7HHBCaUriMYs0EvtqRJfOgYd0ycKlQ=="],
 
