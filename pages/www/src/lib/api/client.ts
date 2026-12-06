@@ -1,5 +1,5 @@
-import type { Router } from "$lib/api";
 import { hc } from "hono/client";
+import type { Router } from "$lib/api";
 
 let browserClient: ReturnType<typeof hc<Router>>;
 

@@ -15,7 +15,8 @@ export const GET: RequestHandler = async ({ params }) => {
 	return new Response(getAgentSkillMarkdown(skill.slug), {
 		headers: {
 			"content-type": "text/markdown; charset=utf-8",
-			"cache-control": "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
+			"cache-control":
+				"public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
 		},
 	});
 };

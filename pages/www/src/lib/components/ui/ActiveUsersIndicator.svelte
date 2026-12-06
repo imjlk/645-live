@@ -1,12 +1,12 @@
 <script lang="ts">
-import {
-	subscribeToActiveUsers,
-	subscribeToGlobalConnection,
-} from "$lib/trailbase/global-connection.svelte";
 /**
  * 실시간 접속자 수 표시 컴포넌트 (단순화된 구조)
  */
 import { onDestroy, onMount } from "svelte";
+import {
+	subscribeToActiveUsers,
+	subscribeToGlobalConnection,
+} from "$lib/trailbase/global-connection.svelte";
 
 interface Props {
 	showPeakUsers?: boolean;

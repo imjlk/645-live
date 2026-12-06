@@ -1,6 +1,13 @@
 const DEFAULT_BASE_URL = "https://645.live";
 
-type CommandName = "recent" | "draw" | "stats" | "auth" | "status" | "openapi" | "help";
+type CommandName =
+	| "recent"
+	| "draw"
+	| "stats"
+	| "auth"
+	| "status"
+	| "openapi"
+	| "help";
 
 type ParsedOptions = {
 	command: CommandName;
@@ -116,7 +123,10 @@ export async function runCli(argv = process.argv.slice(2)): Promise<number> {
 
 async function runRecent(options: ParsedOptions) {
 	const limit = readIntegerFlag(options.args, "--limit");
-	const snapshot = await requestJson<DrawSnapshot>(options.baseUrl, "/api/lotto-draws-recent.json");
+	const snapshot = await requestJson<DrawSnapshot>(
+		options.baseUrl,
+		"/api/lotto-draws-recent.json",
+	);
 	const rounds = snapshot.rounds.slice(0, limit ?? 10);
 
 	if (options.json) {
@@ -162,7 +172,10 @@ async function runDraw(options: ParsedOptions) {
 }
 
 async function runStats(options: ParsedOptions) {
-	const stats = await requestJson<StatsOverview>(options.baseUrl, "/api/stats/overview.json");
+	const stats = await requestJson<StatsOverview>(
+		options.baseUrl,
+		"/api/stats/overview.json",
+	);
 
 	if (options.json) {
 		printJson(stats);
@@ -187,14 +200,19 @@ async function runStats(options: ParsedOptions) {
 }
 
 async function runAuth(options: ParsedOptions) {
-	const auth = await requestJson<PublicAuthSummary>(options.baseUrl, "/api/auth/providers.json");
+	const auth = await requestJson<PublicAuthSummary>(
+		options.baseUrl,
+		"/api/auth/providers.json",
+	);
 
 	if (options.json) {
 		printJson(auth);
 		return;
 	}
 
-	console.log(`Email/password: ${auth.emailPassword.enabled ? "enabled" : "disabled"}`);
+	console.log(
+		`Email/password: ${auth.emailPassword.enabled ? "enabled" : "disabled"}`,
+	);
 	console.log(`Session mode: ${auth.sessionMode}`);
 	console.log(`OAuth discovery: ${auth.oauthDiscovery}`);
 	console.log(
@@ -207,7 +225,10 @@ async function runAuth(options: ParsedOptions) {
 }
 
 async function runStatus(options: ParsedOptions) {
-	const status = await requestJson<StatusDocument>(options.baseUrl, "/api/status.json");
+	const status = await requestJson<StatusDocument>(
+		options.baseUrl,
+		"/api/status.json",
+	);
 
 	if (options.json) {
 		printJson(status);
@@ -229,7 +250,10 @@ async function runStatus(options: ParsedOptions) {
 }
 
 async function runOpenApi(options: ParsedOptions) {
-	const document = await requestJson<OpenApiDocument>(options.baseUrl, "/api/openapi.json");
+	const document = await requestJson<OpenApiDocument>(
+		options.baseUrl,
+		"/api/openapi.json",
+	);
 
 	if (options.json) {
 		printJson(document);
@@ -237,7 +261,9 @@ async function runOpenApi(options: ParsedOptions) {
 	}
 
 	const pathCount = document.paths ? Object.keys(document.paths).length : 0;
-	console.log(`${document.info?.title ?? "645.live Public API"} (${document.info?.version ?? "unknown"})`);
+	console.log(
+		`${document.info?.title ?? "645.live Public API"} (${document.info?.version ?? "unknown"})`,
+	);
 	console.log(`Documented paths: ${pathCount}`);
 	if (document.paths) {
 		for (const pathname of Object.keys(document.paths)) {
@@ -335,7 +361,9 @@ async function createApiError(response: Response): Promise<Error> {
 	try {
 		const payload = (await response.json()) as ErrorPayload;
 		const suffix = payload.hint ? ` Hint: ${payload.hint}` : "";
-		return new Error(payload.message ? `${payload.message}${suffix}` : fallbackMessage);
+		return new Error(
+			payload.message ? `${payload.message}${suffix}` : fallbackMessage,
+		);
 	} catch {
 		return new Error(fallbackMessage);
 	}

@@ -16,8 +16,9 @@
 			"!**/package-lock.json",
 			"!**/bun.lockb",
 			"!**/worker-configuration.d.ts",
-			"!services/",
-			"!vendor/",
+			"!services",
+			"!vendor",
+			"!pages/www/drizzle/meta",
 			"!apps/toss/dist"
 		]
 	},
@@ -57,6 +58,10 @@
 					"style": {
 						"useConst": "off",
 						"useImportType": "off"
+					},
+					"correctness": {
+						"noUnusedVariables": "off",
+						"noUnusedImports": "off"
 					}
 				}
 			}

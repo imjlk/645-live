@@ -4,6 +4,7 @@
  * Provides type-safe data fetching and error handling for statistics
  */
 
+import { initClient } from "trailbase";
 import { PUBLIC_TRAILBASE_URL } from "$env/static/public";
 import type {
 	ApiResponse,
@@ -14,7 +15,6 @@ import type {
 } from "$lib/types";
 import { createLottoNumber, createRoundNumber } from "$lib/types";
 import { withErrorHandling, withRetry } from "$lib/utils/error-handling";
-import { initClient } from "trailbase";
 
 // Initialize TrailBase client
 const client = initClient(PUBLIC_TRAILBASE_URL || "http://localhost:4000");
@@ -138,10 +138,7 @@ export const getLatestRoundInfo = withErrorHandling(
 /** Get number statistics with enhanced typing */
 export const getNumberStatistics = withErrorHandling(
 	async (
-		options: {
-			order?: "asc" | "desc";
-			limit?: number;
-		} = {},
+		options: { order?: "asc" | "desc"; limit?: number } = {},
 	): Promise<readonly NumberStatistics[]> => {
 		const { order = "desc", limit } = options;
 		const sortOrder = order === "desc" ? ["-draw_count"] : ["draw_count"];

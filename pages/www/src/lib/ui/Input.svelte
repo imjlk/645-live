@@ -6,8 +6,8 @@
  * Supports various input types, validation states, and helper text
  */
 
-import type { InputProps } from "$lib/types/components";
 import { createEventDispatcher } from "svelte";
+import type { InputProps } from "$lib/types/components";
 
 // Event dispatcher for input events
 const dispatch = createEventDispatcher<{

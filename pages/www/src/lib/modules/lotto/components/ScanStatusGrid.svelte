@@ -1,7 +1,7 @@
 <script lang="ts">
-import ActivityTopTen from "$lib/activity/ActivityTopTen.svelte";
 import { onMount, untrack } from "svelte";
 import { resolve } from "$app/paths";
+import ActivityTopTen from "$lib/activity/ActivityTopTen.svelte";
 import ScreenReaderStatus from "$lib/components/ui/ScreenReaderStatus.svelte";
 import LottoBall from "$lib/modules/lotto/components/LottoBall.svelte";
 import ValueIncrementEffect from "$lib/modules/lotto/components/ValueIncrementEffect.svelte";

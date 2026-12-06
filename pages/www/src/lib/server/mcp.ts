@@ -1,5 +1,16 @@
+import { MY_SCAN_UPSERT_LIMITS, MY_SCANS_UPSERT_BATCH_SIZE } from "@645/shared";
+import {
+	RESOURCE_MIME_TYPE,
+	registerAppResource,
+	registerAppTool,
+} from "@modelcontextprotocol/ext-apps/server";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { RequestEvent } from "@sveltejs/kit";
+import { z } from "zod";
 import { DISCOVERY_PATHS, getMcpServerCard } from "$lib/agent/content";
 import { createJsonErrorResponse } from "$lib/agent/http";
+import { absoluteUrl, SITE_NAME } from "$lib/seo/index.js";
 import {
 	getPublicAuthSummary,
 	getPublicDrawRound,
@@ -9,17 +20,6 @@ import {
 } from "$lib/server/agent-api";
 import { createMyScansService } from "$lib/server/my-scans";
 import { toPublicSession, toPublicUser } from "$lib/server/session";
-import { SITE_NAME, absoluteUrl } from "$lib/seo/index.js";
-import {
-	RESOURCE_MIME_TYPE,
-	registerAppResource,
-	registerAppTool,
-} from "@modelcontextprotocol/ext-apps/server";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { RequestEvent } from "@sveltejs/kit";
-import { MY_SCAN_UPSERT_LIMITS, MY_SCANS_UPSERT_BATCH_SIZE } from "@645/shared";
-import { z } from "zod";
 
 type PublicAuthState = {
 	session: ReturnType<typeof toPublicSession>;
@@ -34,7 +34,11 @@ const STATS_OVERVIEW_RESOURCE = "ui://645live/stats-overview.html";
 const MEMBER_SCANS_RESOURCE = "ui://645live/member-scans.html";
 
 function isMcpTransportRequest(request: Request): boolean {
-	if (request.method === "POST" || request.method === "DELETE" || request.method === "OPTIONS") {
+	if (
+		request.method === "POST" ||
+		request.method === "DELETE" ||
+		request.method === "OPTIONS"
+	) {
 		return true;
 	}
 
@@ -157,7 +161,9 @@ async function getPublicAuthState(event: McpEvent): Promise<PublicAuthState> {
 
 function requireUserId(state: PublicAuthState): string {
 	if (!state.userId) {
-		throw new Error("A signed-in Better Auth session is required for this MCP tool.");
+		throw new Error(
+			"A signed-in Better Auth session is required for this MCP tool.",
+		);
 	}
 
 	return state.userId;
@@ -182,7 +188,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"Stats Overview UI",
 		STATS_OVERVIEW_RESOURCE,
 		{
-			description: "Lightweight UI shell for 645.live statistics overview responses.",
+			description:
+				"Lightweight UI shell for 645.live statistics overview responses.",
 			_meta: {
 				ui: {
 					prefersBorder: true,
@@ -213,7 +220,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"Draw Details UI",
 		DRAW_DETAILS_RESOURCE,
 		{
-			description: "Lightweight UI shell for a single Lotto 6/45 draw snapshot.",
+			description:
+				"Lightweight UI shell for a single Lotto 6/45 draw snapshot.",
 			_meta: {
 				ui: {
 					prefersBorder: true,
@@ -275,9 +283,16 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"get_recent_draws",
 		{
 			title: "Get recent draws",
-			description: "Get recent Korean Lotto 6/45 draw snapshots with claim deadline data.",
+			description:
+				"Get recent Korean Lotto 6/45 draw snapshots with claim deadline data.",
 			inputSchema: {
-				limit: z.number().int().min(1).max(20).optional().describe("Maximum number of recent rounds to return."),
+				limit: z
+					.number()
+					.int()
+					.min(1)
+					.max(20)
+					.optional()
+					.describe("Maximum number of recent rounds to return."),
 			},
 			annotations: {
 				readOnlyHint: true,
@@ -311,9 +326,14 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"get_draw",
 		{
 			title: "Get draw by round",
-			description: "Get a single Korean Lotto 6/45 draw snapshot by round number.",
+			description:
+				"Get a single Korean Lotto 6/45 draw snapshot by round number.",
 			inputSchema: {
-				round: z.number().int().min(1).describe("Korean Lotto 6/45 round number."),
+				round: z
+					.number()
+					.int()
+					.min(1)
+					.describe("Korean Lotto 6/45 round number."),
 			},
 			annotations: {
 				readOnlyHint: true,
@@ -347,7 +367,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"get_stats_overview",
 		{
 			title: "Get stats overview",
-			description: "Get the public TrailBase-backed 645.live statistics overview.",
+			description:
+				"Get the public TrailBase-backed 645.live statistics overview.",
 			annotations: {
 				readOnlyHint: true,
 			},
@@ -376,7 +397,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"get_auth_options",
 		{
 			title: "Get auth options",
-			description: "Get the current Better Auth-backed sign-in options that 645.live exposes publicly.",
+			description:
+				"Get the current Better Auth-backed sign-in options that 645.live exposes publicly.",
 			annotations: {
 				readOnlyHint: true,
 			},
@@ -401,7 +423,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"get_status",
 		{
 			title: "Get public status",
-			description: "Get the machine-readable status document for the public 645.live agent surface.",
+			description:
+				"Get the machine-readable status document for the public 645.live agent surface.",
 			annotations: {
 				readOnlyHint: true,
 			},
@@ -426,7 +449,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"get_my_scan_summary",
 		{
 			title: "Get my scan summary",
-			description: "Get the signed-in user's member scan summary using the existing Better Auth session cookie.",
+			description:
+				"Get the signed-in user's member scan summary using the existing Better Auth session cookie.",
 			annotations: {
 				readOnlyHint: true,
 			},
@@ -439,7 +463,9 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		async () => {
 			const userId = requireUserId(authState);
 			if (!event.locals.db) {
-				throw new Error("The database is not available, so member scan data cannot be read.");
+				throw new Error(
+					"The database is not available, so member scan data cannot be read.",
+				);
 			}
 
 			const service = createMyScansService(event.locals.db);
@@ -461,9 +487,16 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"list_my_scans",
 		{
 			title: "List my scans",
-			description: "List recent signed-in member scans using the existing Better Auth session cookie.",
+			description:
+				"List recent signed-in member scans using the existing Better Auth session cookie.",
 			inputSchema: {
-				limit: z.number().int().min(1).max(100).optional().describe("Maximum number of member scan rows to return."),
+				limit: z
+					.number()
+					.int()
+					.min(1)
+					.max(100)
+					.optional()
+					.describe("Maximum number of member scan rows to return."),
 			},
 			annotations: {
 				readOnlyHint: true,
@@ -477,7 +510,9 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		async ({ limit }) => {
 			const userId = requireUserId(authState);
 			if (!event.locals.db) {
-				throw new Error("The database is not available, so member scan data cannot be read.");
+				throw new Error(
+					"The database is not available, so member scan data cannot be read.",
+				);
 			}
 
 			const service = createMyScansService(event.locals.db);
@@ -501,7 +536,8 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		"upsert_pending_scans",
 		{
 			title: "Sync pending scans",
-			description: "Persist pending member scans for the signed-in user through the existing Better Auth + TrailBase workflow.",
+			description:
+				"Persist pending member scans for the signed-in user through the existing Better Auth + TrailBase workflow.",
 			inputSchema: {
 				items: z
 					.array(
@@ -518,10 +554,26 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 								"unknown",
 								"expired",
 							]),
-							lastCheckedAt: z.string().max(MY_SCAN_UPSERT_LIMITS.timestamp).nullable().optional(),
-							winningGrade: z.string().max(MY_SCAN_UPSERT_LIMITS.winningGrade).nullable().optional(),
-							claimStartAt: z.string().max(MY_SCAN_UPSERT_LIMITS.timestamp).nullable().optional(),
-							claimDeadlineAt: z.string().max(MY_SCAN_UPSERT_LIMITS.timestamp).nullable().optional(),
+							lastCheckedAt: z
+								.string()
+								.max(MY_SCAN_UPSERT_LIMITS.timestamp)
+								.nullable()
+								.optional(),
+							winningGrade: z
+								.string()
+								.max(MY_SCAN_UPSERT_LIMITS.winningGrade)
+								.nullable()
+								.optional(),
+							claimStartAt: z
+								.string()
+								.max(MY_SCAN_UPSERT_LIMITS.timestamp)
+								.nullable()
+								.optional(),
+							claimDeadlineAt: z
+								.string()
+								.max(MY_SCAN_UPSERT_LIMITS.timestamp)
+								.nullable()
+								.optional(),
 							summary: z.string().max(MY_SCAN_UPSERT_LIMITS.summary),
 						}),
 					)
@@ -541,7 +593,9 @@ function createServer(event: McpEvent, authState: PublicAuthState) {
 		async ({ items }) => {
 			const userId = requireUserId(authState);
 			if (!event.locals.db) {
-				throw new Error("The database is not available, so member scan data cannot be written.");
+				throw new Error(
+					"The database is not available, so member scan data cannot be written.",
+				);
 			}
 
 			const service = createMyScansService(event.locals.db);
@@ -569,7 +623,10 @@ function appendMcpCorsHeaders(response: Response): Response {
 		"Content-Type, Last-Event-ID, mcp-protocol-version, mcp-session-id",
 	);
 	headers.set("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
-	headers.set("access-control-expose-headers", "mcp-session-id, mcp-protocol-version");
+	headers.set(
+		"access-control-expose-headers",
+		"mcp-session-id, mcp-protocol-version",
+	);
 
 	return new Response(response.body, {
 		status: response.status,
@@ -587,7 +644,8 @@ export async function handleMcpRequest(event: McpEvent) {
 		return appendMcpCorsHeaders(
 			Response.json(getMcpServerCard(), {
 				headers: {
-					"cache-control": "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
+					"cache-control":
+						"public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
 				},
 			}),
 		);

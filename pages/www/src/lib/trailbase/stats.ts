@@ -164,7 +164,8 @@ export async function getBonusNumberStats(
 	limit?: number,
 ): Promise<BonusNumberStat[]> {
 	try {
-		const sortOrder = order === "desc" ? ["-bonus_count", "number"] : ["bonus_count", "number"];
+		const sortOrder =
+			order === "desc" ? ["-bonus_count", "number"] : ["bonus_count", "number"];
 		const [response, numberDetails] = await Promise.all([
 			client.records("lotto_bonus_number_stats").list({
 				order: sortOrder,
@@ -178,7 +179,11 @@ export async function getBonusNumberStats(
 
 		const numberDetailMap = new Map(
 			numberDetails.records.map((record) => {
-				const row = record as { number: number; color: string; section: number };
+				const row = record as {
+					number: number;
+					color: string;
+					section: number;
+				};
 				return [row.number, row];
 			}),
 		);
@@ -198,7 +203,9 @@ export async function getBonusNumberStats(
 	}
 }
 
-export async function getRecentBonusStats(limit = 10): Promise<BonusDrawStat[]> {
+export async function getRecentBonusStats(
+	limit = 10,
+): Promise<BonusDrawStat[]> {
 	try {
 		const response = await client.records("lotto_draw_bonus_stats").list({
 			order: ["-round"],
@@ -237,7 +244,9 @@ function buildBonusRecent50Summary(recent50: BonusDrawStat[]): string {
 		acc[stat.color] = (acc[stat.color] ?? 0) + 1;
 		return acc;
 	}, {});
-	const dominantColor = Object.entries(colorCounts).sort((a, b) => b[1] - a[1])[0];
+	const dominantColor = Object.entries(colorCounts).sort(
+		(a, b) => b[1] - a[1],
+	)[0];
 
 	return `최근 50회 보너스 번호는 ${oddCount >= recent50.length / 2 ? "홀수" : "짝수"} 비중이 조금 더 높았고, ${highCount >= recent50.length / 2 ? "고번대" : "저번대"} 구간이 중심이었습니다. 색상 기준으로는 ${dominantColor?.[0] ?? "grey"} 계열이 가장 자주 보였습니다.`;
 }
@@ -247,10 +256,13 @@ function buildBonusRecent100Summary(recent100: BonusDrawStat[]): string {
 		return "최근 100회 보너스 번호 흐름을 분석할 데이터가 아직 없습니다.";
 	}
 
-	const sectionCounts = recent100.reduce<Record<number, number>>((acc, stat) => {
-		acc[stat.section] = (acc[stat.section] ?? 0) + 1;
-		return acc;
-	}, {});
+	const sectionCounts = recent100.reduce<Record<number, number>>(
+		(acc, stat) => {
+			acc[stat.section] = (acc[stat.section] ?? 0) + 1;
+			return acc;
+		},
+		{},
+	);
 	const dominantSection = Object.entries(sectionCounts).sort(
 		(a, b) => b[1] - a[1],
 	)[0];
@@ -283,7 +295,13 @@ export async function getBonusAnalysis(): Promise<{
 	};
 }> {
 	try {
-		const [latestRoundInfo, rawBonusStats, recent10BonusStats, recent50BonusStats, recent100BonusStats] = await Promise.all([
+		const [
+			latestRoundInfo,
+			rawBonusStats,
+			recent10BonusStats,
+			recent50BonusStats,
+			recent100BonusStats,
+		] = await Promise.all([
 			getLatestRoundInfo(),
 			getBonusNumberStats("desc", 45),
 			getRecentBonusStats(10),
@@ -344,17 +362,14 @@ export async function getBonusAnalysis(): Promise<{
 					.sort((a, b) => (a.rank_delta ?? 0) - (b.rank_delta ?? 0))[0] ?? null,
 			combinedLeader:
 				[...bonusNumberStats].sort(
-					(a, b) =>
-						b.combined_count - a.combined_count || a.number - b.number,
+					(a, b) => b.combined_count - a.combined_count || a.number - b.number,
 				)[0] ?? null,
 			recentLeader:
-				[...bonusNumberStats]
-					.sort(
-						(a, b) =>
-							(b.recent_100_bonus_count ?? 0) -
-								(a.recent_100_bonus_count ?? 0) ||
-							a.number - b.number,
-					)[0] ?? null,
+				[...bonusNumberStats].sort(
+					(a, b) =>
+						(b.recent_100_bonus_count ?? 0) - (a.recent_100_bonus_count ?? 0) ||
+						a.number - b.number,
+				)[0] ?? null,
 		};
 
 		return {
@@ -366,9 +381,9 @@ export async function getBonusAnalysis(): Promise<{
 			bonusNumberStats,
 			topBonusNumber: bonusNumberStats[0] ?? null,
 			bottomBonusNumber:
-				[...bonusNumberStats]
-					.sort((a, b) => a.bonus_count - b.bonus_count || a.number - b.number)[0] ??
-				null,
+				[...bonusNumberStats].sort(
+					(a, b) => a.bonus_count - b.bonus_count || a.number - b.number,
+				)[0] ?? null,
 			topBonusShareNumbers,
 			recent10BonusStats,
 			recent50Summary: buildBonusRecent50Summary(recent50BonusStats),

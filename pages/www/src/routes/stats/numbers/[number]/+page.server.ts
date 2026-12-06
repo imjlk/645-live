@@ -2,8 +2,8 @@ export const entries = () =>
 	Array.from({ length: 45 }, (_, i) => ({ number: String(i + 1) }));
 
 import { error } from "@sveltejs/kit";
-import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import { PUBLIC_TRAILBASE_URL } from "$env/static/public";
+import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import { getSingleStatsFreshness } from "$lib/trailbase/stats-freshness";
 import type { PageServerLoad } from "./$types";
 

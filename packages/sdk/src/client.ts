@@ -5,8 +5,8 @@ import type {
 	OpenApiDocument,
 	PublicApiError,
 	PublicAuthSummary,
-	StatusDocument,
 	StatsOverview,
+	StatusDocument,
 } from "./types.js";
 
 const DEFAULT_BASE_URL = "https://645.live";
@@ -53,7 +53,9 @@ export class Live645Client {
 			throw new TypeError("round must be a positive integer.");
 		}
 
-		return this.requestJson<DrawSnapshotRound>(`/api/lotto-draws/${round}.json`);
+		return this.requestJson<DrawSnapshotRound>(
+			`/api/lotto-draws/${round}.json`,
+		);
 	}
 
 	async getStatsOverview(): Promise<StatsOverview> {
@@ -91,7 +93,9 @@ export class Live645Client {
 	}
 }
 
-export function create645LiveClient(options: ClientOptions = {}): Live645Client {
+export function create645LiveClient(
+	options: ClientOptions = {},
+): Live645Client {
 	return new Live645Client(options);
 }
 
@@ -100,11 +104,15 @@ async function createApiError(response: Response): Promise<Live645ApiError> {
 
 	try {
 		const payload = (await response.json()) as PublicApiError;
-		return new Live645ApiError(response.status, payload.message || fallbackMessage, {
-			code: payload.code,
-			hint: payload.hint,
-			payload,
-		});
+		return new Live645ApiError(
+			response.status,
+			payload.message || fallbackMessage,
+			{
+				code: payload.code,
+				hint: payload.hint,
+				payload,
+			},
+		);
 	} catch {
 		return new Live645ApiError(response.status, fallbackMessage);
 	}

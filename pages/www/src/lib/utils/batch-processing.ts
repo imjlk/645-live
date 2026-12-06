@@ -517,4 +517,4 @@ export class PriorityBatchProcessor<TInput, TOutput> {
 	}
 }
 
-export type { BatchOptions, BatchResult, BatchProcessor };
+export type { BatchOptions, BatchProcessor, BatchResult };

@@ -1,8 +1,8 @@
 <script lang="ts">
-import ActivityTopTen from "$lib/activity/ActivityTopTen.svelte";
 import type { Generation } from "@645/lotto-core";
 import { onMount, tick } from "svelte";
 import { resolve } from "$app/paths";
+import ActivityTopTen from "$lib/activity/ActivityTopTen.svelte";
 import AdSlot from "$lib/components/ads/AdSlot.svelte";
 import SimpleBall from "$lib/components/SimpleBall.svelte";
 import LottoBall from "$lib/modules/lotto/components/LottoBall.svelte";

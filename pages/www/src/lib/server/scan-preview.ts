@@ -1,5 +1,5 @@
-import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import { TRAILBASE_URL } from "$env/static/private";
+import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 
 const client = createPublicTrailbaseClient(
 	TRAILBASE_URL || "http://localhost:4000",

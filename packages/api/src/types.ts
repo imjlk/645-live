@@ -1,9 +1,10 @@
-import type { PublicSession, PublicUser } from "@645/shared";
 import type {
 	MyScanListItem,
 	MyScanSummary,
-	MyScanUpsertInput,
 	MyScansListInput,
+	MyScanUpsertInput,
+	PublicSession,
+	PublicUser,
 } from "@645/shared";
 
 export type AuthContext = {
@@ -19,10 +20,7 @@ export type AppContext = {
 	services: {
 		myScans: {
 			getSummary(userId: string): Promise<MyScanSummary>;
-			list(
-				userId: string,
-				input?: MyScansListInput,
-			): Promise<MyScanListItem[]>;
+			list(userId: string, input?: MyScansListInput): Promise<MyScanListItem[]>;
 			upsertPending(
 				userId: string,
 				items: MyScanUpsertInput[],

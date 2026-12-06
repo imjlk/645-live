@@ -1,6 +1,6 @@
 <script lang="ts">
-import { useConnectionStatus } from "$lib/trailbase/composables.svelte";
 import { onDestroy, onMount } from "svelte";
+import { useConnectionStatus } from "$lib/trailbase/composables.svelte";
 
 interface Props {
 	showDetails?: boolean;

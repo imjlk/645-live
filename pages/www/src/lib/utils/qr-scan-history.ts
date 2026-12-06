@@ -5,12 +5,12 @@
 import {
 	type QRScanHistoryItem,
 	type QRScanHistoryManager,
-	type QRScanSyncStrategy,
 	QRScanHistoryManagerImpl,
 	type QRScanResultStatus,
+	type QRScanSyncStrategy,
 	deriveScanResultStatus as v2DeriveScanResultStatus,
-	generateTicketHash as v2GenerateTicketHash,
 	generateScanSummary as v2GenerateScanSummary,
+	generateTicketHash as v2GenerateTicketHash,
 	getRelativeTimeString as v2GetRelativeTimeString,
 } from "./qr-scan-history-v2.js";
 

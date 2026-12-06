@@ -9,10 +9,10 @@ import {
 	generationResultStatus,
 	winningGenerations,
 } from "@645/lotto-core";
-import ActivityInsights from "$lib/activity/ActivityInsights.svelte";
-import { page } from "$app/state";
-import { browser } from "$app/environment";
 import { onMount, untrack } from "svelte";
+import { browser } from "$app/environment";
+import { page } from "$app/state";
+import ActivityInsights from "$lib/activity/ActivityInsights.svelte";
 import SimpleBall from "$lib/components/SimpleBall.svelte";
 import { absoluteUrl } from "$lib/seo";
 import PageMeta from "$lib/seo/PageMeta.svelte";
@@ -25,10 +25,13 @@ const controller = createGenerationResultHistory(
 	untrack(() => data.generationResults),
 );
 let history = $state(controller.getSnapshot());
-const requestedRound = $derived(browser ? Number(page.url.searchParams.get("round")) : 0);
+const requestedRound = $derived(
+	browser ? Number(page.url.searchParams.get("round")) : 0,
+);
 $effect(() => {
 	const round = requestedRound;
-	if (Number.isSafeInteger(round) && round > 0) untrack(() => controller.select(round));
+	if (Number.isSafeInteger(round) && round > 0)
+		untrack(() => controller.select(round));
 });
 const selected = $derived(
 	history.rounds.find((r) => r.round === history.selectedRound),

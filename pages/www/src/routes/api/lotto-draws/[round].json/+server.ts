@@ -25,7 +25,8 @@ export const GET: RequestHandler = async ({ params }) => {
 
 	return Response.json(record, {
 		headers: {
-			"cache-control": "public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
+			"cache-control":
+				"public, max-age=300, s-maxage=900, stale-while-revalidate=1800",
 		},
 	});
 };

@@ -57,7 +57,7 @@ export const titleTemplates = {
 		],
 	},
 
-	// 판매량에 따른 제목  
+	// 판매량에 따른 제목
 	sales: {
 		record: [
 			"📊 제{round}회 로또 역대급 판매! {amount}억 돌파",
@@ -99,15 +99,15 @@ export const subtitleTemplates = {
  * 제목 생성 함수
  */
 export function generateTitle(data) {
-	const { 
-		round, 
-		jackpot_winners, 
-		jackpot_amount, 
-		numbers, 
+	const {
+		round,
+		jackpot_winners,
+		jackpot_amount,
+		numbers,
 		total_sales,
 		consecutive_numbers,
 		special_pattern,
-		high_sales
+		high_sales,
 	} = data;
 
 	let template;
@@ -116,43 +116,43 @@ export function generateTitle(data) {
 	// 1등 당첨자 수에 따른 분류
 	if (jackpot_winners === 0) {
 		template = getRandomTemplate(titleTemplates.jackpot.none);
-		category = 'jackpot_none';
+		category = "jackpot_none";
 	} else if (jackpot_winners === 1) {
 		template = getRandomTemplate(titleTemplates.jackpot.single);
-		category = 'jackpot_single';
+		category = "jackpot_single";
 	} else if (jackpot_winners <= 5) {
 		template = getRandomTemplate(titleTemplates.jackpot.few);
-		category = 'jackpot_few';
+		category = "jackpot_few";
 	} else if (jackpot_winners >= 15) {
 		template = getRandomTemplate(titleTemplates.jackpot.many);
-		category = 'jackpot_many';
+		category = "jackpot_many";
 	}
 	// 특별 패턴이 있는 경우
 	else if (consecutive_numbers) {
 		template = getRandomTemplate(titleTemplates.pattern.consecutive);
-		category = 'pattern_consecutive';
+		category = "pattern_consecutive";
 	} else if (special_pattern) {
 		const patternType = special_pattern.toLowerCase();
-		if (patternType.includes('홀수')) {
+		if (patternType.includes("홀수")) {
 			template = getRandomTemplate(titleTemplates.pattern.allOdd);
-		} else if (patternType.includes('짝수')) {
+		} else if (patternType.includes("짝수")) {
 			template = getRandomTemplate(titleTemplates.pattern.allEven);
-		} else if (patternType.includes('고번호')) {
+		} else if (patternType.includes("고번호")) {
 			template = getRandomTemplate(titleTemplates.pattern.highNumbers);
-		} else if (patternType.includes('저번호')) {
+		} else if (patternType.includes("저번호")) {
 			template = getRandomTemplate(titleTemplates.pattern.lowNumbers);
 		}
-		category = 'pattern_special';
+		category = "pattern_special";
 	}
 	// 판매량이 특별한 경우
 	else if (high_sales) {
 		template = getRandomTemplate(titleTemplates.sales.record);
-		category = 'sales_record';
+		category = "sales_record";
 	}
 	// 기본 제목
 	else {
 		template = getRandomTemplate(titleTemplates.default);
-		category = 'default';
+		category = "default";
 	}
 
 	return {
@@ -160,9 +160,9 @@ export function generateTitle(data) {
 			.replace(/{round}/g, round)
 			.replace(/{amount}/g, Math.round(jackpot_amount / 100000000))
 			.replace(/{count}/g, jackpot_winners)
-			.replace(/{numbers}/g, numbers.join(', '))
+			.replace(/{numbers}/g, numbers.join(", "))
 			.replace(/{pattern}/g, consecutive_numbers || special_pattern),
-		category
+		category,
 	};
 }
 
@@ -170,35 +170,32 @@ export function generateTitle(data) {
  * 부제목 생성 함수
  */
 export function generateSubtitle(data, titleCategory) {
-	const { 
-		jackpot_winners, 
-		jackpot_amount, 
-		total_sales,
-		high_sales 
-	} = data;
+	const { jackpot_winners, jackpot_amount, total_sales, high_sales } = data;
 
 	let template;
 
-	if (titleCategory.startsWith('jackpot_')) {
-		const subCategory = titleCategory.split('_')[1];
+	if (titleCategory.startsWith("jackpot_")) {
+		const subCategory = titleCategory.split("_")[1];
 		template = subtitleTemplates.jackpot[subCategory];
-		
-		if (subCategory === 'single' || subCategory === 'few') {
-			const individualAmount = Math.round(jackpot_amount / jackpot_winners / 100000000);
+
+		if (subCategory === "single" || subCategory === "few") {
+			const individualAmount = Math.round(
+				jackpot_amount / jackpot_winners / 100000000,
+			);
 			const afterTax = Math.round(individualAmount * 0.78); // 22% 세금 가정
-			
+
 			template = template
 				.replace(/{individualAmount}/g, individualAmount)
 				.replace(/{afterTax}/g, afterTax)
 				.replace(/{amount}/g, Math.round(jackpot_amount / 100000000));
 		}
-	} else if (titleCategory.startsWith('pattern_')) {
+	} else if (titleCategory.startsWith("pattern_")) {
 		template = subtitleTemplates.pattern;
-	} else if (titleCategory.startsWith('sales_')) {
-		const subCategory = titleCategory.split('_')[1];
+	} else if (titleCategory.startsWith("sales_")) {
+		const subCategory = titleCategory.split("_")[1];
 		template = subtitleTemplates.sales[subCategory];
 		// 판매량 증감률 계산 (예시)
-		const percentage = high_sales ? '+25' : '-15';
+		const percentage = high_sales ? "+25" : "-15";
 		template = template.replace(/{percentage}/g, percentage);
 	} else {
 		template = subtitleTemplates.default;

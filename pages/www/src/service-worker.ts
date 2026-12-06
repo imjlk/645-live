@@ -447,19 +447,14 @@ self.addEventListener("install", (event: ExtendableEvent) => {
 	event.waitUntil(
 		Promise.all([
 			// Pre-cache critical resources with error handling
-			caches
-				.open(CACHE_NAMES.static)
-				.then((cache) => {
-					const urlsToCache = ["/manifest.json", "/assets/icons/icon-192.png"];
-					return cache.addAll(urlsToCache).catch((error) => {
-						console.warn(
-							"Failed to cache some resources during install:",
-							error,
-						);
-						// Continue installation even if caching fails
-						return Promise.resolve();
-					});
-				}),
+			caches.open(CACHE_NAMES.static).then((cache) => {
+				const urlsToCache = ["/manifest.json", "/assets/icons/icon-192.png"];
+				return cache.addAll(urlsToCache).catch((error) => {
+					console.warn("Failed to cache some resources during install:", error);
+					// Continue installation even if caching fails
+					return Promise.resolve();
+				});
+			}),
 			// Skip waiting to activate immediately
 			self.skipWaiting(),
 		]),

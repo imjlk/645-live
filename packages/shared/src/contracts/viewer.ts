@@ -12,11 +12,8 @@ export const viewerContract = oc.tag("viewer").router({
 			method: "GET",
 			summary: "Get current public session",
 		}),
-	me: oc
-		.input(orpcType<void>())
-		.output(publicUserSchema)
-		.route({
-			method: "GET",
-			summary: "Get current signed-in user",
-		}),
+	me: oc.input(orpcType<void>()).output(publicUserSchema).route({
+		method: "GET",
+		summary: "Get current signed-in user",
+	}),
 });
