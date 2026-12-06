@@ -190,6 +190,18 @@ test("metrics retry policy keeps transient failures queued", () => {
 	for (const status of [400, 403, 404, 413, 422]) {
 		expect(isRetryableMetricsError({ status })).toBe(false);
 	}
+	expect(
+		isRetryableMetricsError({
+			status: 400,
+			payload: { error: { code: "METRIC_LIMIT" } },
+		}),
+	).toBe(true);
+	expect(
+		isRetryableMetricsError({
+			status: 400,
+			payload: { error: { code: "INVALID_BATCH" } },
+		}),
+	).toBe(false);
 });
 
 test("disabling the server mirror keeps SDK analytics independent and sends no server batch", async () => {

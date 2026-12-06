@@ -133,6 +133,8 @@ export function createMyScansService(db: DrizzleClient) {
 			const syncedTicketHashes: string[] = [];
 
 			for (const item of dedupedItems) {
+				// The row timestamps are required, so an unreadable scan time falls
+				// back to the sync time (unchanged behavior); optional fields use null.
 				const updatedAt = parseOptionalDate(item.scannedAt) ?? new Date();
 				const lastCheckedAt = parseOptionalDate(item.lastCheckedAt);
 				const claimStartAt = parseOptionalDate(item.claimStartAt);
