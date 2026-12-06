@@ -20,8 +20,7 @@ app.post("/hash", async (c) => {
 });
 
 app.post("/verify", async (c) => {
-	const payload = await c
-		.req
+	const payload = await c.req
 		.json<{ hash?: string; password?: string }>()
 		.catch((): { hash?: string; password?: string } => ({}));
 	const hash = String(payload.hash ?? "");

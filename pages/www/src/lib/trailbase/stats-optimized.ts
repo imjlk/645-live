@@ -333,7 +333,6 @@ export const getMemoizedColorComplexity = useMemo(
 export const createStatsBatchProcessor = () => {
 	return useBatchProcessor(
 		async (rounds: RoundNumber[]) => {
-
 			// Fetch stats for each round in parallel
 			const results = await Promise.all(
 				rounds.map(async (round) => {
@@ -388,7 +387,6 @@ export const getOptimizedStats = useAsyncMemo(
 			rounds?: number;
 		} = {},
 	) => {
-	
 		const {
 			includeNumbers = true,
 			includePatterns = true,
@@ -489,7 +487,6 @@ export function clearStatsCache(): void {
 	getMemoizedPatternAnalysis.cache.clear();
 	getMemoizedColorComplexity.cache.clear();
 	getOptimizedStats.cache.clear();
-
 }
 
 /** Get cache performance metrics */
@@ -518,7 +515,6 @@ export function getCacheMetrics() {
 
 /** Preload commonly requested statistics */
 export const preloadCommonStats = withErrorHandling(async () => {
-
 	const commonQueries = [
 		{ includeNumbers: true, includePatterns: true, rounds: 50 },
 		{ includeNumbers: true, includeColors: true, rounds: 30 },
@@ -530,7 +526,6 @@ export const preloadCommonStats = withErrorHandling(async () => {
 	);
 
 	await Promise.allSettled(preloadPromises);
-
 }, "preloadCommonStats");
 
-export { useBatchProcessor, createStatsBatchProcessor };
+export { createStatsBatchProcessor, useBatchProcessor };

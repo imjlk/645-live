@@ -3,14 +3,14 @@
  * SvelteKit 앱에서 사용 - DB 우선, API 폴백
  */
 
-import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import { getTrailbaseBrowserBaseUrl } from "$lib/trailbase/browser-base";
+import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import {
-	type LatestLottoInfo,
-	type LottoDrawResult,
 	calculateExpectedLatestRound,
 	getLatestLottoRoundFromAPI,
 	getLottoNumbersFromAPI,
+	type LatestLottoInfo,
+	type LottoDrawResult,
 } from "./lotto-common";
 
 // 타입 재수출

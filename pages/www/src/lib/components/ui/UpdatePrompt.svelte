@@ -5,100 +5,108 @@
   - 원활한 업데이트 프로세스 제공
 -->
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { browser } from "$app/environment";
+import { onMount } from "svelte";
+import { browser } from "$app/environment";
 
-	let showUpdatePrompt = $state(false);
-	let updateAvailable = $state(false);
-	let registration: ServiceWorkerRegistration | null = $state(null);
+let showUpdatePrompt = $state(false);
+let updateAvailable = $state(false);
+let registration: ServiceWorkerRegistration | null = $state(null);
 
-	onMount(() => {
-		if (!browser || !("serviceWorker" in navigator)) return;
+onMount(() => {
+	if (!browser || !("serviceWorker" in navigator)) return;
 
-		const checkForUpdates = async () => {
-			try {
-				const reg = await navigator.serviceWorker.getRegistration();
-				if (!reg) return;
+	const checkForUpdates = async () => {
+		try {
+			const reg = await navigator.serviceWorker.getRegistration();
+			if (!reg) return;
 
-				registration = reg;
+			registration = reg;
 
-				// 새 Service Worker가 대기 중인지 확인
-				if (reg.waiting) {
-					updateAvailable = true;
-					showUpdatePrompt = true;
-					return;
-				}
+			// 새 Service Worker가 대기 중인지 확인
+			if (reg.waiting) {
+				updateAvailable = true;
+				showUpdatePrompt = true;
+				return;
+			}
 
-				// 새 Service Worker 설치 감지
-				reg.addEventListener("updatefound", () => {
-					const newWorker = reg.installing;
-					if (!newWorker) return;
+			// 새 Service Worker 설치 감지
+			reg.addEventListener("updatefound", () => {
+				const newWorker = reg.installing;
+				if (!newWorker) return;
 
-					newWorker.addEventListener("statechange", () => {
-						if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-							updateAvailable = true;
-							showUpdatePrompt = true;
-						}
-					});
-				});
-
-				// 새 Service Worker가 제어권을 가져갔을 때
-				navigator.serviceWorker.addEventListener("controllerchange", () => {
-					if (updateAvailable) {
-						window.location.reload();
+				newWorker.addEventListener("statechange", () => {
+					if (
+						newWorker.state === "installed" &&
+						navigator.serviceWorker.controller
+					) {
+						updateAvailable = true;
+						showUpdatePrompt = true;
 					}
 				});
+			});
 
-				// 주기적으로 업데이트 확인 (5분마다)
-				setInterval(() => {
+			// 새 Service Worker가 제어권을 가져갔을 때
+			navigator.serviceWorker.addEventListener("controllerchange", () => {
+				if (updateAvailable) {
+					window.location.reload();
+				}
+			});
+
+			// 주기적으로 업데이트 확인 (5분마다)
+			setInterval(
+				() => {
 					reg.update().catch(console.error);
-				}, 5 * 60 * 1000);
-
-			} catch (error) {
-				console.error("Service Worker 업데이트 확인 실패:", error);
-			}
-		};
-
-		checkForUpdates();
-
-		// 페이지 포커스 시 업데이트 확인
-		const handleFocus = () => {
-			if (registration) {
-				registration.update().catch(console.error);
-			}
-		};
-
-		window.addEventListener("focus", handleFocus);
-
-		return () => {
-			window.removeEventListener("focus", handleFocus);
-		};
-	});
-
-	const handleUpdate = () => {
-		if (!registration?.waiting) return;
-
-		// 대기 중인 Service Worker에게 스킵 메시지 전송
-		registration.waiting.postMessage({ type: "SKIP_WAITING" });
-
-		showUpdatePrompt = false;
-		
-		// 잠시 후 페이지 새로고침
-		setTimeout(() => {
-			window.location.reload();
-		}, 500);
+				},
+				5 * 60 * 1000,
+			);
+		} catch (error) {
+			console.error("Service Worker 업데이트 확인 실패:", error);
+		}
 	};
 
-	const handleDismiss = () => {
-		showUpdatePrompt = false;
-		
-		// 1시간 후 다시 표시되도록 설정
-		setTimeout(() => {
+	checkForUpdates();
+
+	// 페이지 포커스 시 업데이트 확인
+	const handleFocus = () => {
+		if (registration) {
+			registration.update().catch(console.error);
+		}
+	};
+
+	window.addEventListener("focus", handleFocus);
+
+	return () => {
+		window.removeEventListener("focus", handleFocus);
+	};
+});
+
+const handleUpdate = () => {
+	if (!registration?.waiting) return;
+
+	// 대기 중인 Service Worker에게 스킵 메시지 전송
+	registration.waiting.postMessage({ type: "SKIP_WAITING" });
+
+	showUpdatePrompt = false;
+
+	// 잠시 후 페이지 새로고침
+	setTimeout(() => {
+		window.location.reload();
+	}, 500);
+};
+
+const handleDismiss = () => {
+	showUpdatePrompt = false;
+
+	// 1시간 후 다시 표시되도록 설정
+	setTimeout(
+		() => {
 			if (updateAvailable) {
 				showUpdatePrompt = true;
 			}
-		}, 60 * 60 * 1000);
-	};
+		},
+		60 * 60 * 1000,
+	);
+};
 </script>
 
 {#if showUpdatePrompt && updateAvailable}

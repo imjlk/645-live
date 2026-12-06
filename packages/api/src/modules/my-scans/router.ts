@@ -1,5 +1,5 @@
 import { myScansContract } from "@645/shared";
-import { ORPCError, implement } from "@orpc/server";
+import { implement, ORPCError } from "@orpc/server";
 import type { AppContext } from "../../types";
 
 const myScans = implement(myScansContract).$context<AppContext>();
@@ -20,10 +20,7 @@ export const createMyScansRouter = () =>
 			return context.services.myScans.getSummary(requireUserId(context));
 		}),
 		list: myScans.list.handler(async ({ context, input }) => {
-			return context.services.myScans.list(
-				requireUserId(context),
-				input ?? {},
-			);
+			return context.services.myScans.list(requireUserId(context), input ?? {});
 		}),
 		upsertPending: myScans.upsertPending.handler(async ({ context, input }) => {
 			return context.services.myScans.upsertPending(

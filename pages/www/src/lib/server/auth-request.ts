@@ -81,7 +81,9 @@ export const executeAuthJsonAction = async <T>(
 	applySetCookieHeaders(event, response);
 
 	let data: T | null = null;
-	if ((response.headers.get("content-type") ?? "").includes("application/json")) {
+	if (
+		(response.headers.get("content-type") ?? "").includes("application/json")
+	) {
 		data = (await response.clone().json()) as T;
 	}
 

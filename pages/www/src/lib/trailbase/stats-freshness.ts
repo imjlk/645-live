@@ -1,7 +1,7 @@
 import {
 	getLatestRoundInfo,
-	statsClient,
 	type LatestRoundInfo,
+	statsClient,
 } from "$lib/trailbase/stats";
 
 export interface StatsFreshness {
@@ -68,7 +68,9 @@ async function getFreshnessSourceResult(
 	};
 }
 
-function fallbackFreshness(latestRoundInfo: LatestRoundInfo | null): StatsFreshness {
+function fallbackFreshness(
+	latestRoundInfo: LatestRoundInfo | null,
+): StatsFreshness {
 	return {
 		latestRound: latestRoundInfo?.round ?? 0,
 		latestDrawDate: latestRoundInfo?.draw_date ?? "",
@@ -108,7 +110,8 @@ export async function getStatsFreshness(
 		if (
 			candidate.analysisRound === current.analysisRound &&
 			candidate.lastUpdatedAt &&
-			(!current.lastUpdatedAt || candidate.lastUpdatedAt < current.lastUpdatedAt)
+			(!current.lastUpdatedAt ||
+				candidate.lastUpdatedAt < current.lastUpdatedAt)
 		) {
 			return candidate;
 		}
@@ -119,9 +122,10 @@ export async function getStatsFreshness(
 		latestRound,
 		latestDrawDate: latestRoundInfo?.draw_date ?? "",
 		analysisRound: bottleneck.analysisRound,
-		isStale: latestRound > 0 && bottleneck.analysisRound > 0
-			? bottleneck.analysisRound < latestRound
-			: false,
+		isStale:
+			latestRound > 0 && bottleneck.analysisRound > 0
+				? bottleneck.analysisRound < latestRound
+				: false,
 		lastUpdatedAt:
 			bottleneck.lastUpdatedAt ??
 			(typeof latestRoundInfo?.updated_at === "string"
@@ -136,4 +140,3 @@ export async function getSingleStatsFreshness(
 ): Promise<StatsFreshness> {
 	return getStatsFreshness([source]);
 }
-

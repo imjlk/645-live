@@ -19,13 +19,10 @@ export const createOrpcFetchHandler = <
 			return new Response(null, { status: 204 });
 		}
 
-		const result = await rpcHandler.handle(
-			request,
-			{
-				prefix,
-				context: options.context,
-			} as never,
-		);
+		const result = await rpcHandler.handle(request, {
+			prefix,
+			context: options.context,
+		} as never);
 
 		if (!result.matched) {
 			return Response.json(

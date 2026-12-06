@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 function installWebMcpRecorderScript() {
 	return () => {
@@ -38,15 +38,16 @@ async function getLatestToolNames(page: Page) {
 	});
 
 	return page.evaluate(() => {
-		const contexts = (
-			window as Window & {
-				__webMcpRecordedContexts?: Array<{
-					tools?: Array<{
-						name?: string;
+		const contexts =
+			(
+				window as Window & {
+					__webMcpRecordedContexts?: Array<{
+						tools?: Array<{
+							name?: string;
+						}>;
 					}>;
-				}>;
-			}
-		).__webMcpRecordedContexts ?? [];
+				}
+			).__webMcpRecordedContexts ?? [];
 		const tools = contexts.at(-1)?.tools ?? [];
 		return tools
 			.map((tool) => tool.name)
@@ -58,15 +59,16 @@ async function getLatestToolNamesIfPresent(page: Page) {
 	await page.waitForTimeout(1_000);
 
 	return page.evaluate(() => {
-		const contexts = (
-			window as Window & {
-				__webMcpRecordedContexts?: Array<{
-					tools?: Array<{
-						name?: string;
+		const contexts =
+			(
+				window as Window & {
+					__webMcpRecordedContexts?: Array<{
+						tools?: Array<{
+							name?: string;
+						}>;
 					}>;
-				}>;
-			}
-		).__webMcpRecordedContexts ?? [];
+				}
+			).__webMcpRecordedContexts ?? [];
 		const tools = contexts.at(-1)?.tools ?? [];
 		return tools
 			.map((tool) => tool.name)

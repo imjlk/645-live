@@ -1,7 +1,4 @@
-import type {
-	MyScanResultStatus,
-	MyScanUpsertInput,
-} from "@645/shared";
+import type { MyScanResultStatus, MyScanUpsertInput } from "@645/shared";
 import {
 	findRoundInSnapshot,
 	getDrawSnapshotRound,
@@ -12,13 +9,13 @@ import {
 	estimateDrawDateFromRound,
 	isClaimExpired,
 } from "$lib/utils/claim-window.js";
+import { calculateExpectedLatestRound } from "$lib/utils/lotto-common.js";
+import { parseLottoQR } from "$lib/utils/lotto-parser.js";
 import {
 	deriveScanResultStatus,
 	generateScanSummary,
 	generateTicketHash,
 } from "$lib/utils/qr-scan-history.js";
-import { calculateExpectedLatestRound } from "$lib/utils/lotto-common.js";
-import { parseLottoQR } from "$lib/utils/lotto-parser.js";
 
 export interface WinningResult {
 	isWinner: boolean;
@@ -163,8 +160,13 @@ export async function buildScanRecordPayload(
 					isWinner = winningResults.some((result) => result.isWinner);
 					winningGrade = getHighestWinningGrade(winningResults) ?? null;
 				}
-			} else if (snapshot.rounds.at(-1)?.round && qrRound < snapshot.rounds.at(-1)!.round) {
-				const claimWindow = calculateClaimWindow(estimateDrawDateFromRound(qrRound));
+			} else if (
+				snapshot.rounds.at(-1)?.round &&
+				qrRound < snapshot.rounds.at(-1)!.round
+			) {
+				const claimWindow = calculateClaimWindow(
+					estimateDrawDateFromRound(qrRound),
+				);
 				claimStartAt = claimWindow.claimStartAt;
 				claimDeadlineAt = claimWindow.claimDeadlineAt;
 				isExpired = true;
@@ -176,7 +178,9 @@ export async function buildScanRecordPayload(
 			}
 		} catch (error) {
 			console.error("QR 당첨 확인용 데이터 조회 실패:", error);
-			const claimWindow = calculateClaimWindow(estimateDrawDateFromRound(qrRound));
+			const claimWindow = calculateClaimWindow(
+				estimateDrawDateFromRound(qrRound),
+			);
 			claimStartAt = claimWindow.claimStartAt;
 			claimDeadlineAt = claimWindow.claimDeadlineAt;
 

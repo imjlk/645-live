@@ -8,7 +8,11 @@ const draw: Draw = {
 	bonus: 7,
 	drawDate: "2026-01-03",
 };
-function game(id: number, numbers: Generation["numbers"], round = 10): Generation {
+function game(
+	id: number,
+	numbers: Generation["numbers"],
+	round = 10,
+): Generation {
 	return { id, numbers, round, displayName: "test", createdAt: 1 };
 }
 test("counts every rank, bonus distinctions and repeated combinations", () => {

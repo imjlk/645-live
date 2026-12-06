@@ -1,5 +1,5 @@
-import { getAllNewsPosts } from "$lib/server/news.js";
 import { SITE_NAME, SITE_ORIGIN } from "$lib/seo/index.js";
+import { getAllNewsPosts } from "$lib/server/news.js";
 
 function escapeXml(value: string): string {
 	return value
@@ -12,10 +12,14 @@ function escapeXml(value: string): string {
 
 function toRfc822Date(dateString?: string): string {
 	const date = dateString ? new Date(dateString) : new Date();
-	return Number.isNaN(date.getTime()) ? new Date().toUTCString() : date.toUTCString();
+	return Number.isNaN(date.getTime())
+		? new Date().toUTCString()
+		: date.toUTCString();
 }
 
-function getLatestPostTimestamp(posts: ReturnType<typeof getAllNewsPosts>): string {
+function getLatestPostTimestamp(
+	posts: ReturnType<typeof getAllNewsPosts>,
+): string {
 	const timestamps = posts
 		.map((post) => post.updatedAt || post.publishedAt || post.date)
 		.map((value) => new Date(value).getTime())
@@ -35,7 +39,9 @@ export const GET = async () => {
 	const items = posts
 		.map((post) => {
 			const link = `${SITE_ORIGIN}/news/posts/${encodeURIComponent(post.slug)}`;
-			const pubDate = toRfc822Date(post.publishedAt || post.updatedAt || post.date);
+			const pubDate = toRfc822Date(
+				post.publishedAt || post.updatedAt || post.date,
+			);
 			const description = escapeXml(post.description || post.title);
 
 			return `<item>

@@ -3,9 +3,9 @@ export const entries = () =>
 	Array.from({ length: 45 }, (_, i) => ({ index: String(i + 1) }));
 
 import { error } from "@sveltejs/kit";
-import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import { TRAILBASE_URL } from "$env/static/private";
 import { getScanPreviewState } from "$lib/server/scan-preview.js";
+import { createPublicTrailbaseClient } from "$lib/trailbase/public-client";
 import { calculateDisplayRound } from "$lib/utils/lotto-api";
 import type { PageServerLoad } from "./$types";
 

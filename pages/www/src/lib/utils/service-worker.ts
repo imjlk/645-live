@@ -72,7 +72,6 @@ class ServiceWorkerManager extends EventTarget {
 		if (!this.state.isSupported) return;
 
 		try {
-
 			const registration = await navigator.serviceWorker.register(
 				this.SW_PATH,
 				{
@@ -83,7 +82,6 @@ class ServiceWorkerManager extends EventTarget {
 
 			this.state.registration = registration;
 			this.state.isRegistered = true;
-
 
 			// Setup event listeners
 			this.setupRegistrationListeners(registration);
@@ -139,9 +137,7 @@ class ServiceWorkerManager extends EventTarget {
 		worker: ServiceWorker,
 		initialState: string,
 	): void {
-
 		worker.addEventListener("statechange", () => {
-
 			if (worker.state === "installed") {
 				if (navigator.serviceWorker.controller) {
 					// New update available
@@ -214,7 +210,6 @@ class ServiceWorkerManager extends EventTarget {
 		}
 
 		try {
-
 			// Tell the waiting service worker to skip waiting
 			this.state.registration.waiting.postMessage({ type: "SKIP_WAITING" });
 
@@ -248,7 +243,7 @@ class ServiceWorkerManager extends EventTarget {
 				this.state.isRegistered = false;
 				this.state.registration = null;
 				this.stopUpdateChecking();
-				}
+			}
 
 			return success;
 		} catch (error) {
@@ -423,4 +418,4 @@ export function useServiceWorker() {
 	};
 }
 
-export type { ServiceWorkerState, ServiceWorkerEvents };
+export type { ServiceWorkerEvents, ServiceWorkerState };

@@ -4,8 +4,8 @@
  * Follows WCAG guidelines and supports various sizes and configurations
  */
 
-import type { ModalProps } from "$lib/types/components";
 import { onMount } from "svelte";
+import type { ModalProps } from "$lib/types/components";
 
 let {
 	open = false,

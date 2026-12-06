@@ -6,8 +6,8 @@
  * Supports sorting, loading states, and custom cell rendering
  */
 
-import type { TableColumn, TableProps } from "$lib/types/components";
 import { createEventDispatcher } from "svelte";
+import type { TableColumn, TableProps } from "$lib/types/components";
 import LoadingSpinner from "./LoadingSpinner.svelte";
 
 type T = $$Generic;

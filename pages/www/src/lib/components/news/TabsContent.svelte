@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
-	import { TABS_CONTEXT_KEY, type TabsContext } from './tabs-context';
+import { getContext } from "svelte";
+import { TABS_CONTEXT_KEY, type TabsContext } from "./tabs-context";
 
-	let { value = '', children, class: customClass = '' } = $props();
-	const tabs = getContext<TabsContext | undefined>(TABS_CONTEXT_KEY);
+let { value = "", children, class: customClass = "" } = $props();
+const tabs = getContext<TabsContext | undefined>(TABS_CONTEXT_KEY);
 
-	if (!tabs) {
-		throw new Error('TabsContent must be used inside Tabs');
-	}
+if (!tabs) {
+	throw new Error("TabsContent must be used inside Tabs");
+}
 
-	const activeValue = tabs.value;
+const activeValue = tabs.value;
 </script>
 
 {#if $activeValue === value}

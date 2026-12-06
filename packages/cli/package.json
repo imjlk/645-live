@@ -11,12 +11,21 @@
 	"exports": {
 		".": "./src/index.ts"
 	},
-	"files": ["dist", "src", "README.md"],
+	"files": [
+		"dist",
+		"src",
+		"README.md"
+	],
 	"scripts": {
 		"build": "rm -rf dist && bunx tsc -p tsconfig.json && chmod +x dist/cli.js",
 		"check": "bunx tsc --noEmit -p tsconfig.json"
 	},
-	"keywords": ["645.live", "lotto", "cli", "typescript"],
+	"keywords": [
+		"645.live",
+		"lotto",
+		"cli",
+		"typescript"
+	],
 	"author": "645.live",
 	"license": "MIT",
 	"publishConfig": {

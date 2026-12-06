@@ -1,4 +1,6 @@
+import type { RequestEvent } from "@sveltejs/kit";
 import { DISCOVERY_PATHS } from "$lib/agent/content";
+import { absoluteUrl, SITE_NAME, SITE_ORIGIN } from "$lib/seo/index.js";
 import { getConfiguredSocialProviders } from "$lib/server/auth-social";
 import {
 	findRoundInSnapshot,
@@ -10,8 +12,6 @@ import {
 	getStatsHubData,
 	type StatsHubData,
 } from "$lib/server/stats-hub";
-import { SITE_NAME, SITE_ORIGIN, absoluteUrl } from "$lib/seo/index.js";
-import type { RequestEvent } from "@sveltejs/kit";
 
 type EventLike = Pick<RequestEvent, "platform" | "locals">;
 
@@ -48,12 +48,12 @@ export function getPublicAuthSummary(event: EventLike): PublicAuthSummary {
 		emailPassword: {
 			enabled: true,
 		},
-		socialProviders: getConfiguredSocialProviders({ platform: event.platform }).map(
-			(provider) => ({
-				id: provider.id,
-				label: provider.label,
-			}),
-		),
+		socialProviders: getConfiguredSocialProviders({
+			platform: event.platform,
+		}).map((provider) => ({
+			id: provider.id,
+			label: provider.label,
+		})),
 		sessionMode: "cookie",
 		oauthDiscovery: "planned",
 	};
@@ -437,7 +437,10 @@ export function getPublicOpenApiDocument() {
 								latestDrawDate: { type: "string" },
 								analysisRound: { type: "integer" },
 								isStale: { type: "boolean" },
-								lastUpdatedAt: { type: ["string", "null"], format: "date-time" },
+								lastUpdatedAt: {
+									type: ["string", "null"],
+									format: "date-time",
+								},
 								sourceLabel: { type: "string" },
 							},
 							additionalProperties: false,

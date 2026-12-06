@@ -1,5 +1,5 @@
-import { implement } from "@orpc/server";
 import { appContract } from "@645/shared";
+import { implement } from "@orpc/server";
 import { createMyScansRouter } from "./modules/my-scans/router";
 import { createViewerRouter } from "./modules/viewer/router";
 import type { AppContext } from "./types";

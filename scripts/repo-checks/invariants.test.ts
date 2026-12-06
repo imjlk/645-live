@@ -143,6 +143,18 @@ describe("tooling", () => {
 		);
 	});
 
+	test("Biome folder exclusions match (no trailing slash)", () => {
+		// In Biome 2 "!dir/" matches nothing; the folder is then checked.
+		const config = Bun.JSONC.parse(read("biome.json")) as {
+			files?: { includes?: string[] };
+		};
+		expect(
+			(config.files?.includes ?? []).filter(
+				(pattern) => pattern.startsWith("!") && pattern.endsWith("/"),
+			),
+		).toEqual([]);
+	});
+
 	test("Biome is the only formatter and linter", () => {
 		expect(
 			tracked(
