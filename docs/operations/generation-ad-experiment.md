@@ -6,7 +6,9 @@ The current bundle and server use `generation-cadence-v4` (`apps/toss/src/genera
 
 - Both arms share attendance and the first ad gate (after 1–3 generations). Only the recurring interval differs: control 2–8, short 2–5.
 - A v4-enrolled user needs one generation that day before check-in, in either arm. The v3 daily 3–5 target below applies only to users enrolled in v3 and not in v4.
-- The first gate is stored under the v4 key, so each arm starts this phase with the same first-gate distribution and restarting cannot reroll it.
+- The first gate is stored under the v4 key, so each arm starts this phase with the same first-gate distribution. Once that draw is saved, restarting does not reroll it; the write is asynchronous, so an app terminated before it completes can draw again.
+- Exception: a user with an unresolved prompt from the previous phase (v3 control or v2 short) keeps that prompt, so a paid or pending ticket still matches it. That user sees the gate before any v4 generation instead of a 1–3 draw.
+- Returning users with a streak who have neither generated nor checked in that day get one daily ad opportunity before their first generation, in both arms (`dailyGenerationAdRequired`, `returningDailyAd`).
 - `mode: relaxed` switches both arms to the relaxed 5–30 cadence.
 
 Use queries 22–24 for the v4 summary, revenue and skip-efficiency comparison.
