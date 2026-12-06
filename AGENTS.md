@@ -35,6 +35,12 @@ git status --short
 
 공용 렌더링 로직은 `packages/og-image-core`를 함께 확인합니다.
 
+### 토스 미니앱 (`apps/toss`, `packages/lotto-core`)
+
+- 개발: `bun run toss dev`
+- 검증: `bun run miniapp:check`, `bun run miniapp:test`
+- Rust guest: `bun run miniapp:wasm`
+
 ### TrailBase (`services/trailbase`)
 
 - 서버 실행: 루트에서 `bun run trail`
@@ -48,14 +54,16 @@ git status --short
 변경 범위에 맞춰 최소한 아래를 수행합니다.
 
 - 프론트 변경: `bun run www check`
-- 워커 변경: `bun run og dev`로 부팅 확인
+- 워커 변경: 해당 워커의 `check`/`test`, 배포 설정 변경 시 `deploy:dry-run`
+- 미니앱 변경: `bun run miniapp:check`, `bun run miniapp:test`
 - 패키지 변경: 해당 패키지의 `build/test/check` 스크립트 실행
 - 필요 시 전체 린트: `bun run lint`
 
-## 5) 레거시 문서 취급
+## 5) 참고 문서 취급
 
-- `/_docs/articles/*`: 마케팅/콘텐츠 기획 아카이브
+- `/docs/operations/*`: 운영 런북 (현재 절차)
+- `/docs/reviews/*`: 특정 시점의 검토 기록
 - `/TODO`: 백로그 메모
 - `services/trailbase/traildepot/PROMPT.md`: 운영 프롬프트 초안
 
-위 문서들은 참고 자료이며, 구현 기준 문서는 아닙니다.
+런북 외 문서는 참고 자료이며, 구현 기준 문서는 아닙니다.
