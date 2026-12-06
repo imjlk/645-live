@@ -14,7 +14,6 @@
 - `packages/shared`: 웹·RPC 공용 계약과 타입 (typia)
 - `packages/sdk`, `packages/cli`: 645.live 공개 API용 SDK와 CLI
 - `packages/og-image-core`: OG 이미지 공용 렌더링 로직
-- `packages/trailbase-adapter`: TrailBase 클라이언트 어댑터
 
 Workers:
 

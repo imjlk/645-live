@@ -57,6 +57,7 @@
 	},
 	"dependencies": {
 		"@645/api": "workspace:*",
+		"@645/lotto-core": "workspace:*",
 		"@645/shared": "workspace:*",
 		"@modelcontextprotocol/ext-apps": "^1.6.0",
 		"@modelcontextprotocol/sdk": "^1.29.0",
@@ -66,13 +67,11 @@
 		"barqode": "^0.0.2",
 		"drizzle-orm": "^0.45.1",
 		"hono": "^4.12.8",
-		"nuqs-svelte": "^1.2.2",
 		"postgres": "^3.4.8",
 		"svelte-meta-tags": "^4.5.0",
 		"svelte-sonner": "^1.1.0",
 		"typia": "^12.0.1",
 		"web-vitals": "^6.2.1",
-		"zod": "^4.3.6",
-		"@645/lotto-core": "workspace:*"
+		"zod": "^4.3.6"
 	}
 }

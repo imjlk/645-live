@@ -17,8 +17,6 @@ bun run www build
 ```bash
 bun run sdk check
 bun run sdk build
-bun --cwd packages/trailbase-adapter -- type-check
-bun --cwd packages/trailbase-adapter -- test --run
 ```
 
 ## CI Coverage

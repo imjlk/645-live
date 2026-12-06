@@ -1,5 +1,4 @@
 <script lang="ts">
-import { NuqsAdapter } from "nuqs-svelte/adapters/svelte-kit";
 import { onMount } from "svelte";
 import { browser } from "$app/environment";
 import { afterNavigate } from "$app/navigation";
@@ -168,14 +167,12 @@ $effect(() => {
 	{/if}
 </svelte:head>
 
-<NuqsAdapter>
- <a href="#main-content" class="skip-link">본문으로 건너뛰기</a>
- <div class="app-shell">
-  <Header />
-  <main id="main-content" class="page-shell" aria-label="메인 콘텐츠">
-   {@render children?.()}
-  </main>
-  <Footer />
-  <MobileNavigation />
- </div>
-</NuqsAdapter>
+<a href="#main-content" class="skip-link">본문으로 건너뛰기</a>
+<div class="app-shell">
+ <Header />
+ <main id="main-content" class="page-shell" aria-label="메인 콘텐츠">
+  {@render children?.()}
+ </main>
+ <Footer />
+ <MobileNavigation />
+</div>
