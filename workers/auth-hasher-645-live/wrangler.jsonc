@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
 	"name": "auth-hasher-645-live",
+	"account_id": "4b52b10fcdc584e22a0c5cd61d153bbd",
 	"main": "src/index.ts",
 	"compatibility_date": "2025-07-20",
 	"compatibility_flags": ["nodejs_compat"],

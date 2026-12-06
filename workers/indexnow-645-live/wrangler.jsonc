@@ -1,6 +1,7 @@
 {
 	"$schema": "../../node_modules/wrangler/config-schema.json",
 	"name": "indexnow-645-live",
+	"account_id": "4b52b10fcdc584e22a0c5cd61d153bbd",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-08-22",
 	"compatibility_flags": ["nodejs_compat"],

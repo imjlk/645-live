@@ -196,6 +196,21 @@ describe("generated Worker types", () => {
 	}
 });
 
+describe("Worker deploy target", () => {
+	// Without account_id, wrangler deploys to whichever account is logged in and
+	// can create a second Worker with the same name in the wrong account.
+	test("every Worker pins the same Cloudflare account", () => {
+		const accounts = tracked("workers/*/wrangler.jsonc").map(
+			(config) =>
+				(Bun.JSONC.parse(read(config)) as { account_id?: string }).account_id ??
+				`${config}: missing`,
+		);
+		expect(accounts.length).toBeGreaterThan(0);
+		expect(new Set(accounts).size).toBe(1);
+		expect(accounts[0]).toMatch(/^[0-9a-f]{32}$/);
+	});
+});
+
 describe("OG cache", () => {
 	// A new OG design must not be served from the previous design's cache.
 	// The suffix after the date names the design (e.g. balls-v1) and is the
