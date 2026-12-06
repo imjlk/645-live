@@ -1,5 +1,12 @@
 # @645/toss
 
+## 2.3.7 — 2026-12-06
+
+### Patch changes
+
+- [c234daa](https://github.com/imjlk/645-live/commit/c234daa90e10d59a3bd1fd78f5f94776310c0d0e) 사용 통계 전송이 서버에서 받지 않는 묶음 때문에 멈추지 않도록 했어요.
+- [5f168bc](https://github.com/imjlk/645-live/commit/5f168bc699265100976abff99c9c6b7d8aaaa9a1) 로그인 상태 저장과 계정 확인이 더 안정적으로 동작하도록 앱인토스 키트를 업데이트했어요.
+
 ## 2.3.6 — 2026-11-26
 
 ### Patch changes
