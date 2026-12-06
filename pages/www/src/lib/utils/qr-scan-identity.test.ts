@@ -153,6 +153,29 @@ describe("member scan identity isolation", () => {
 		);
 	});
 
+	it("keeps a local record that failed to upload instead of taking the remote copy", async () => {
+		const storage = new LocalStorageProvider();
+		await storage.addItem({
+			...record("a"),
+			resultStatus: "winner",
+			summary: "local update",
+			syncStatus: "pending",
+		});
+		const manager = new QRScanHistoryManagerImpl();
+		manager.setUserId("a");
+		manager.setSyncStrategy({
+			...strategy(async () => [{ ...record("a"), summary: "remote copy" }]),
+			uploadPending: async (items) => ({
+				success: [],
+				failed: items.map((item) => item.id),
+			}),
+		});
+		expect((await manager.sync()).success).toBe(true);
+		const [item] = await storage.getItems({ userId: "a" });
+		expect(item?.summary).toBe("local update");
+		expect(item?.syncStatus).toBe("failed");
+	});
+
 	it("rejects a stale QR response explicitly owned by a different account", async () => {
 		const manager = new QRScanHistoryManagerImpl();
 		manager.setUserId("b");
