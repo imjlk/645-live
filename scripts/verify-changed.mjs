@@ -6,7 +6,7 @@
 //   bun run verify:changed            # against origin/main
 //   bun run verify:changed -- --base main --dry-run
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -122,10 +122,12 @@ for (const file of changed) {
 	const rule = rules.find(([prefix]) => file.startsWith(prefix));
 	for (const command of rule?.[1] ?? []) commands.add(command);
 }
-// Always: repository invariants, then Biome on the changed files that still
-// exist. Filenames go to Biome as arguments, never through a shell.
+// Always: repository invariants, then Biome on the changed files. Filenames go to Biome as arguments, never through a shell.
 commands.add("bun test scripts/repo-checks");
-const present = changed.filter((file) => existsSync(file));
+// Regular files only: a submodule path is a directory Biome would walk.
+const present = changed.filter(
+	(file) => existsSync(file) && statSync(file).isFile(),
+);
 
 console.log(`${changed.length} changed file(s) since ${base}`);
 const failed = [];
