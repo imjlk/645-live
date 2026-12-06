@@ -8,7 +8,7 @@
 - `traildepot/migrations/`: DB 마이그레이션 SQL
 - `wasm-guest/src/index.ts`: 웹용 커스텀 API 라우트와 크론 (빌드 결과가 `traildepot/wasm/component.wasm`)
 - `miniapp-guest/src/lib.rs`: 미니앱 Rust guest의 라우트와 잡
-- `traildepot/scripts/`: 이전 V8 스크립트 (롤백 기록용, 현재 실행 경로 아님)
+- `traildepot/scripts/index.ts`: 이전 V8 스크립트(롤백 기록용). `reconcile-lotto-stats.ts`는 `entrypoint.sh`가 시작 시 실행합니다.
 - `traildepot/wasm/component.wasm`: 배포된 WASM 컴포넌트
 - `wasm-guest/`: WASM 소스/빌드 프로젝트
 

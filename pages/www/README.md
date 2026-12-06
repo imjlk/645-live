@@ -4,7 +4,7 @@ SvelteKit 웹 앱(Cloudflare Pages). 실행·검증 명령은 루트 `README.md`
 
 ## 프로덕션 마이그레이션
 
-- 앱 런타임은 `HYPERDRIVE`로 DB를 읽지만, 프로덕션 Drizzle 마이그레이션은 Hyperdrive가 아니라 direct origin Postgres `DATABASE_URL`로만 실행합니다.
+- 앱 런타임은 `DATABASE_URL`이 있으면 그것을, 없으면 `HYPERDRIVE`를 씁니다(`hooks.server.ts`). 프로덕션 Pages는 Hyperdrive를 쓰지만, 프로덕션 Drizzle 마이그레이션은 Hyperdrive가 아니라 direct origin Postgres `DATABASE_URL`로만 실행합니다.
 
 ```bash
 DATABASE_URL='postgresql://user:pass@host:5432/db' \

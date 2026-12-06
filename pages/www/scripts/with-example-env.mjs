@@ -7,7 +7,7 @@ const parse = (file) =>
 	existsSync(file)
 		? Object.fromEntries(
 				readFileSync(file, "utf8")
-					.split("\n")
+					.split(/\r?\n/)
 					.map((line) => line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/))
 					.filter(Boolean)
 					.map(([, key, value]) => [
@@ -29,4 +29,6 @@ const result = spawnSync(command, args, {
 	env,
 	shell: false,
 });
+if (result.error)
+	console.error(`Could not run ${command}: ${result.error.message}`);
 process.exit(result.status ?? 1);

@@ -74,7 +74,12 @@ describe("documented commands", () => {
 				const targets = [packageDirOf(doc), "."]
 					.map((base) => resolveCommand(words, base))
 					.filter((t): t is { dir: string; script: string } => t !== null);
-				if (targets.length === 0 || words[0].startsWith("-")) continue;
+				// `--cwd <dir> <script>` is resolved above; other options are skipped.
+				if (
+					targets.length === 0 ||
+					(words[0].startsWith("-") && words[0] !== "--cwd")
+				)
+					continue;
 				const found = targets.some(
 					(t) =>
 						existsSync(join(root, t.dir, "package.json")) &&
@@ -180,13 +185,21 @@ describe("generated Worker types", () => {
 				}),
 			].filter((name): name is string => Boolean(name));
 			const types = read(generated);
-			expect(names.filter((name) => !types.includes(`${name}:`))).toEqual([]);
+			// Exact property names, so PUBLIC_X does not stand in for X.
+			const declared = new Set(
+				[...types.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\??:/gm)].map(
+					(m) => m[1],
+				),
+			);
+			expect(names.filter((name) => !declared.has(name))).toEqual([]);
 		});
 	}
 });
 
 describe("OG cache", () => {
 	// A new OG design must not be served from the previous design's cache.
+	// The suffix after the date names the design (e.g. balls-v1) and is the
+	// cache namespace, so a design change bumps the suffix, not only the date.
 	test("the cache key prefix follows the OG design version", () => {
 		const version = read("config/og.mjs").match(
 			/OG_DESIGN_VERSION = "\d{4}-\d{2}-\d{2}-([^"]+)"/,
