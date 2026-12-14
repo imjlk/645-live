@@ -20,6 +20,10 @@ on:
         options:
           - "false"
           - "true"
+      preview:
+        description: "미리보기만 실행 (기존 기사 포함, 커밋·배포·검색 제출 생략)"
+        type: boolean
+        default: false
       use_ai:
         description: "ZAI API 기반 콘텐츠 생성 사용"
         required: false
@@ -62,7 +66,8 @@ jobs:
           INPUT_USE_AI: ${{ github.event.inputs.use_ai || 'true' }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           ZAI_BASE_URL: ${{ vars.ZAI_BASE_URL }}
-          ZAI_MODEL: ${{ vars.ZAI_MODEL || 'glm-5.3' }}
+          ZAI_MODEL: ${{ vars.ZAI_MODEL }}
+          NEWS_PREVIEW: ${{ inputs.preview }}
           ZAI_REASONING_EFFORT: ${{ vars.ZAI_REASONING_EFFORT || 'low' }}
           NEWS_MAX_GENERATE_ROUNDS: ${{ vars.NEWS_MAX_GENERATE_ROUNDS || '0' }}
         run: |
@@ -78,6 +83,7 @@ jobs:
 
       - name: Commit and Push
         id: commit_push
+        if: ${{ !inputs.preview }}
         run: |
           git add pages/www/src/content/news
           CHANGED_NEWS_FILES="$(git diff --cached --name-only --diff-filter=ACM -- 'pages/www/src/content/news/*.mdx' | paste -sd ',' -)"
