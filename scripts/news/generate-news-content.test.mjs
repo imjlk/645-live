@@ -220,6 +220,22 @@ test("stale openings and malformed amounts fall back without discarding a fresh 
 	}
 });
 
+test("a paraphrased list summary must add to the headline and lead", () => {
+	const base = fallbackPayload(draw, analyzeRound(draw, []), previous);
+	const lead = "1등은 18게임으로 게임당 1,628,391,980원이 돌아간다.";
+	const summary =
+		"한 게임에 1,628,391,980원씩 받는 당첨 게임은 모두 18게임이다.";
+	assert.equal(
+		sanitizeAiPayload({ lead, summary }, draw.round, base).summary,
+		base.summary,
+	);
+	const fresh = "21~30번 구간에서는 23번과 24번이 함께 나왔다.";
+	assert.equal(
+		sanitizeAiPayload({ lead, summary: fresh }, draw.round, base).summary,
+		fresh,
+	);
+});
+
 test("only measured facts are eligible for headings without a previous draw", () => {
 	const row = {
 		...draw,
