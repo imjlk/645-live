@@ -574,13 +574,22 @@ function normalizePayloadDescriptions(payload, fallback = payload) {
 	return { ...payload, summary, description: summary, seoDescription };
 }
 
+function parityFact({ numbers, oddCount, evenCount }) {
+	if (oddCount === 1 || evenCount === 1) {
+		const odd = oddCount === 1;
+		const single = numbers.find((n) => n % 2 === (odd ? 1 : 0));
+		return `본 번호 중 ${odd ? "홀수" : "짝수"}는 ${single}번 하나였고, 나머지 5개는 모두 ${odd ? "짝수" : "홀수"}였다.`;
+	}
+	return `본 번호는 홀수 ${oddCount}개와 짝수 ${evenCount}개로 구성됐다.`;
+}
+
 function buildAnalysisPoints(analysis, previous) {
 	const pairs = analysis.consecutiveNumbers;
 	const points = [
 		pairs.length > 0
 			? `연속번호는 ${pairs.length}쌍(${pairs.map((pair) => pair.join("·")).join(", ")})이다.`
 			: "서로 1 차이로 이어지는 연속번호는 없었다.",
-		`홀수 ${analysis.oddCount}개·짝수 ${analysis.evenCount}개로 구성됐다.`,
+		parityFact(analysis),
 		`구간별로 ${analysis.numberBands.map((band) => `${band.start}~${band.end}번 ${band.numbers.length}개`).join(", ")}가 나왔다.`,
 	];
 	points.push(
@@ -764,7 +773,7 @@ function fallbackPayload(draw, analysis, previousDraw, references = []) {
 		insight = [prizeResult, prizeChange].filter(Boolean).join(" ");
 	}
 	const summary = prizeFirst
-		? `본 번호는 홀수 ${analysis.oddCount}개와 짝수 ${analysis.evenCount}개로, 합은 ${analysis.numberSum}이다.`
+		? parityFact(analysis)
 		: previous?.winnerDelta
 			? `1등 당첨은 직전 ${previous.previousWinnerCount}게임에서 이번 회차 ${analysis.winnerCount}게임으로 ${previous.winnerDelta > 0 ? "늘었다" : "줄었다"}.`
 			: `본 번호 여섯 개의 합은 ${analysis.numberSum}이고 보너스 번호는 ${safeInt(draw.bonus_number)}번이다.`;
@@ -814,6 +823,9 @@ function tryParseJson(text) {
 // Only accept whole won amounts that occur in this draw's verified copy.
 function usableProse(value, amounts) {
 	if (typeof value !== "string" || !value.trim()) return false;
+	// Keep parity entirely in the computed copy. Even a number present in
+	// the draw can have the wrong parity assigned by the model.
+	if (/[홀짝]\s*수|홀\s*·?\s*짝/u.test(value)) return false;
 	if (
 		/아니라|정정|다시 계산|오류 수정|몰[려렸리린]|쏠[렸리림린]|이례적|강세|[\d.]\s*(?:억|만)\s*원|[[\]{}<>#`]|https?:/u.test(
 			value,
@@ -848,6 +860,7 @@ function sanitizeAiPayload(rawPayload, round, fallback, references = []) {
 	);
 	const result = { ...fallback };
 	for (const field of ["lead", "insight", "summary", "seoDescription"]) {
+		if (field === "lead" && fallback.angle === "parity") continue;
 		if (!usableProse(rawPayload[field], amounts)) continue;
 		const line = normalizeLine(rawPayload[field], "").replace(
 			/(\d+~\d+번)\s*대/g,
@@ -855,6 +868,8 @@ function sanitizeAiPayload(rawPayload, round, fallback, references = []) {
 		);
 		// DrawSummary already lists every winning number. Avoid reprinting
 		// this draw or the previous one in the surrounding prose.
+		if (field !== "seoDescription" && line.split(/[.!?]\s+/).length > 2)
+			continue;
 		if (
 			field !== "seoDescription" &&
 			/(?:\d{1,2}번?\s*[,·]\s*){5}\d/u.test(line)
@@ -1343,6 +1358,7 @@ async function generatePayloadWithAi(
 		"summary는 목록에서 제목 옆에 읽히는 25~55자 한 문장이다. 제목과 도입부에서 다루지 않은 사실 하나를 덧붙인다. 당첨금 차액이나 게임 수가 도입부에 있으면 요약은 번호 구성으로 쓴다.",
 		"lead는 lead_facts의 주제를 살리되 원문을 그대로 옮기지 말고, 구체적인 번호나 비교 수치로 바로 시작한다. 회차·날짜 소개와 결과 카드의 일괄 낭독은 생략한다.",
 		"insight는 second_heading 아래에서 second_section_facts의 내용만 풀어 쓴다. lead와 다른 정보를 전한다. 단순히 겹치는 번호가 없으면 한 문장으로 끝낸다.",
+		"홀짝에 관한 문장은 계산된 원문을 사용하므로 직접 작성하지 않는다. 각 항목에는 다른 사실을 담는다.",
 		"두 회차의 당첨번호 전체를 나열하지 않는다. 주제와 무관한 홀짝, 합계, 구간 분포는 아래 목록에 맡긴다. 몰렸다·쏠렸다·강세·이례적 같은 평가는 쓰지 않는다.",
 		"두 단락은 각각 1~2문장이다. 비교할 내용에 따라 길이를 달리하고, recent_openings에 있는 문장 틀을 반복하지 않는다. #은 지운 숫자다.",
 		"본문은 간결한 한국어 평서형 기사체로 쓴다. 자연스러운 조사, 띄어쓰기, 숫자 단위와 문장 호응을 확인하고 초안이나 정정 과정은 출력하지 않는다.",
@@ -1621,7 +1637,11 @@ function renderMdx(draw, analysis, payload, metadata = {}) {
 	// space; keep the previous-round comparison beside the relevant section.
 	const covered = { pairs: 0, parity: 1, range: 2, band: 2, repeat: 3 };
 	const bulletList = payload.bullet_points
-		.filter((_, i) => i !== (prizeFirst ? 3 : covered[payload.angle]))
+		.filter(
+			(point, i) =>
+				point !== payload.summary &&
+				i !== (prizeFirst ? 3 : covered[payload.angle]),
+		)
 		.map((value) => `- ${sanitizeMdxInline(value, "")}`)
 		.join("\n");
 	const facts = `## 번호 구성과 비교\n\n${bulletList}`;

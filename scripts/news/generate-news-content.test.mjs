@@ -236,6 +236,39 @@ test("a paraphrased list summary must add to the headline and lead", () => {
 	);
 });
 
+test("the lone odd number in round 1253 comes from the draw, even when the model names an even number", () => {
+	const row = {
+		...draw,
+		round: 1253,
+		draw_number_1: 6,
+		draw_number_2: 12,
+		draw_number_3: 16,
+		draw_number_4: 20,
+		draw_number_5: 32,
+		draw_number_6: 41,
+		bonus_number: 18,
+	};
+	const base = fallbackPayload(row, analyzeRound(row, []), {
+		...previous,
+		round: 1252,
+		first_prize_winner_count: row.first_prize_winner_count,
+	});
+	const payload = sanitizeAiPayload(
+		{
+			summary: "홀수는 6번 하나였다.",
+			lead: "1등 당첨 게임 수는 두 회 연속 같았다.",
+			insight: "6번만 홀수다.",
+		},
+		1253,
+		base,
+	);
+	assert.match(payload.summary, /홀수는 41번 하나/);
+	assert.match(payload.lead, /두 회 연속 같았다/);
+	assert.equal(payload.insight, base.insight);
+	const mdx = renderMdx(row, analyzeRound(row, []), payload);
+	assert.doesNotMatch(mdx, /홀수는 6번|6번만 홀수/);
+});
+
 test("only measured facts are eligible for headings without a previous draw", () => {
 	const row = {
 		...draw,
