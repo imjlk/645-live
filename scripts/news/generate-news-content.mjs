@@ -1633,9 +1633,8 @@ function renderMdx(draw, analysis, payload, metadata = {}) {
 		"복권은 건전한 오락으로 즐겨주세요.",
 	);
 	const prizeFirst = payload.prizeFirst;
-	// The lead covers the chosen fact. Give the remaining figures their own
-	// space; keep the previous-round comparison beside the relevant section.
-	const covered = { pairs: 0, parity: 1, range: 2, band: 2, repeat: 3 };
+	// A range or a single band in the lead doesn't cover all five counts.
+	const covered = { pairs: 0, parity: 1, repeat: 3 };
 	const bulletList = payload.bullet_points
 		.filter(
 			(point, i) =>

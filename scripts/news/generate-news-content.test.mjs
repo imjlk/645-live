@@ -89,6 +89,31 @@ test("adjacent pairs use explicit 10/11 and 40/41 boundaries; bonus is excluded"
 	);
 });
 
+for (const [angle, numbers, expected] of [
+	[
+		"range",
+		[2, 8, 14, 20, 26, 30],
+		"1~10번 2개, 11~20번 2개, 21~30번 2개, 31~40번 0개, 41~45번 0개",
+	],
+	[
+		"band",
+		[1, 12, 14, 18, 33, 45],
+		"1~10번 1개, 11~20번 3개, 21~30번 0개, 31~40번 1개, 41~45번 1개",
+	],
+]) {
+	test(`a ${angle} lead preserves all five band counts in the article`, () => {
+		const row = { ...draw };
+		numbers.forEach((number, index) => {
+			row[`draw_number_${index + 1}`] = number;
+		});
+		const analysis = analyzeRound(row, []);
+		const payload = fallbackPayload(row, analysis, null);
+		assert.equal(payload.angle, angle);
+		const mdx = renderMdx(row, analysis, payload);
+		assert.ok(mdx.includes(expected), `Missing distribution: ${expected}`);
+	});
+}
+
 test("missing comparison values are not interpreted as zero, and older draws are not adjacent", () => {
 	const analysis = analyzeRound(draw, []);
 	for (const invalid of [
