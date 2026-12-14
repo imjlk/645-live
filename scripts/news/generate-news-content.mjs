@@ -709,6 +709,23 @@ function chooseAngle(analysis, previous, references) {
 	return candidates[0];
 }
 
+function purchaseBreakdown(analysis) {
+	const { autoCount, manualCount, semiCount, firstStoreCount } = analysis;
+	if (
+		!firstStoreCount ||
+		autoCount + manualCount + semiCount !== firstStoreCount
+	)
+		return null;
+	const methods = [
+		["자동", autoCount],
+		["수동", manualCount],
+		["반자동", semiCount],
+	]
+		.filter(([, count]) => count > 0)
+		.map(([method, count]) => `${method} ${count}건`);
+	return `수집한 1등 판매점 기록 ${firstStoreCount}건의 구매 방식은 ${methods.join(", ")}이다. 한 판매점이 여러 번 집계될 수 있다.`;
+}
+
 function fallbackPayload(draw, analysis, previousDraw, references = []) {
 	const previous = buildPreviousRoundContext(analysis, previousDraw);
 	const angle = chooseAngle(analysis, previous, references);
@@ -727,18 +744,27 @@ function fallbackPayload(draw, analysis, previousDraw, references = []) {
 	const lead = [angle.lead, prizeFirst && prizeChange]
 		.filter(Boolean)
 		.join(" ");
-	const insight = prizeFirst
-		? points[3]
-		: [prizeResult, prizeChange].filter(Boolean).join(" ");
-	const heading = prizeFirst
-		? previous
+	const methodNote = ["repeat", "band"].includes(angle.id)
+		? purchaseBreakdown(analysis)
+		: null;
+	let heading;
+	let insight;
+	if (prizeFirst) {
+		heading = previous
 			? `제${previous.previousRound}회와 겹친 번호`
-			: "본 번호 여섯 개의 합"
-		: canComparePrize
+			: "본 번호 여섯 개의 합";
+		insight = points[3];
+	} else if (methodNote) {
+		heading = "1등 판매점 기록으로 본 구매 방식";
+		insight = methodNote;
+	} else {
+		heading = canComparePrize
 			? `제${previous.previousRound}회와 비교한 1등 당첨금`
 			: "1등 당첨금";
+		insight = [prizeResult, prizeChange].filter(Boolean).join(" ");
+	}
 	const summary = prizeFirst
-		? `본 번호는 ${analysis.numbers.join("·")}번, 보너스 번호는 ${safeInt(draw.bonus_number)}번이다.`
+		? `본 번호는 홀수 ${analysis.oddCount}개와 짝수 ${analysis.evenCount}개로, 합은 ${analysis.numberSum}이다.`
 		: previous?.winnerDelta
 			? `1등 당첨은 직전 ${previous.previousWinnerCount}게임에서 이번 회차 ${analysis.winnerCount}게임으로 ${previous.winnerDelta > 0 ? "늘었다" : "줄었다"}.`
 			: `본 번호 여섯 개의 합은 ${analysis.numberSum}이고 보너스 번호는 ${safeInt(draw.bonus_number)}번이다.`;
@@ -789,7 +815,7 @@ function tryParseJson(text) {
 function usableProse(value, amounts) {
 	if (typeof value !== "string" || !value.trim()) return false;
 	if (
-		/(?:아니라|정정|다시 계산|오류 수정)|[\d.]\s*(?:억|만)\s*원|[[\]{}<>#`]|https?:/u.test(
+		/아니라|정정|다시 계산|오류 수정|몰[려렸리린]|쏠[렸리림린]|이례적|강세|[\d.]\s*(?:억|만)\s*원|[[\]{}<>#`]|https?:/u.test(
 			value,
 		)
 	)
@@ -809,6 +835,13 @@ function sanitizeAiPayload(rawPayload, round, fallback, references = []) {
 	for (const field of ["lead", "insight", "summary", "seoDescription"]) {
 		if (!usableProse(rawPayload[field], amounts)) continue;
 		const line = normalizeLine(rawPayload[field], "");
+		// DrawSummary already lists every winning number. Avoid reprinting
+		// this draw or the previous one in the surrounding prose.
+		if (
+			field !== "seoDescription" &&
+			/(?:\d{1,2}번?\s*[,·]\s*){5}\d/u.test(line)
+		)
+			continue;
 		if (
 			[...line.matchAll(/(?:제)?(\d{3,})회/g)].some(
 				([, num]) => Number(num) !== round && Number(num) !== round - 1,
@@ -817,7 +850,10 @@ function sanitizeAiPayload(rawPayload, round, fallback, references = []) {
 			continue;
 		if (
 			field === "summary" &&
-			([...line].length > 55 || tokenSimilarity(line, fallback.title) >= 0.65)
+			([...line].length > 55 ||
+				tokenSimilarity(line, fallback.title) >= 0.65 ||
+				tokenSimilarity(line, result.lead) >= 0.7 ||
+				tokenSimilarity(line, result.insight) >= 0.7)
 		)
 			continue;
 		if (field === "insight" && tokenSimilarity(line, result.lead) >= 0.7)
@@ -1254,7 +1290,6 @@ function aiInputPayload(draw, _stores, analysis, context = {}) {
 		previous_round_context: context.previous
 			? {
 					previous_round: context.previous.previousRound,
-					previous_numbers: context.previous.previousNumbers,
 					repeated_numbers: context.previous.repeatedNumbers,
 					previous_winning_games: context.previous.previousWinnerCount,
 					previous_prize_amount: context.previous.previousWinnerAmount,
@@ -1292,13 +1327,14 @@ async function generatePayloadWithAi(
 		"headline과 second_heading은 이미 확정된 제목과 중간 제목이다. 본 번호, 보너스, 당첨금, 판매액은 상단 카드에, 번호 구성 전체는 별도 목록에 표시된다.",
 		"summary는 목록에서 제목 옆에 읽히는 25~55자 한 문장이다. 제목을 되풀이하지 말고 제목에 없는 사실을 하나 덧붙인다.",
 		"lead는 lead_facts의 주제를 살리되 원문을 그대로 옮기지 말고, 구체적인 번호나 비교 수치로 바로 시작한다. 회차·날짜 소개와 결과 카드의 일괄 낭독은 생략한다.",
-		"insight는 second_heading 아래에서 second_section_facts를 풀어 쓴다. lead와 다른 정보를 전한다. 근거가 있으면 한 가지 세부 사항을 덧붙인다.",
-		"두 단락은 각각 1~3문장이다. 비교할 내용에 따라 길이를 달리하고, recent_openings에 있는 문장 틀을 반복하지 않는다. #은 지운 숫자다.",
+		"insight는 second_heading 아래에서 second_section_facts의 내용만 풀어 쓴다. lead와 다른 정보를 전한다. 단순히 겹치는 번호가 없으면 한 문장으로 끝낸다.",
+		"두 회차의 당첨번호 전체를 나열하지 않는다. 주제와 무관한 홀짝, 합계, 구간 분포는 아래 목록에 맡긴다. 몰렸다·쏠렸다·강세·이례적 같은 평가는 쓰지 않는다.",
+		"두 단락은 각각 1~2문장이다. 비교할 내용에 따라 길이를 달리하고, recent_openings에 있는 문장 틀을 반복하지 않는다. #은 지운 숫자다.",
 		"본문은 간결한 한국어 평서형 기사체로 쓴다. 자연스러운 조사, 띄어쓰기, 숫자 단위와 문장 호응을 확인하고 초안이나 정정 과정은 출력하지 않는다.",
 		"seoDescription은 90~140자로 회차·당첨금·기사 주제를 담는다. recommended_stats는 관련 통계 2~4개와 독자가 확인할 수 있는 내용이다.",
 		"1등은 사람 수가 아닌 게임 수다. 금액은 제공한 한 게임당 당첨금이나 차액만 천 단위 쉼표와 원 단위로 쓰고 직접 환산하지 않는다. 누락값은 0이 아니다.",
 		"본 번호 6개에 보너스를 넣지 않는다. 구간은 주어진 경계 그대로 쓴다. 비교는 직전 회차 자료가 있을 때만 한다. 이번 회차 연속번호와 두 회차에 걸친 반복 번호를 구분한다.",
-		"판매점은 수집된 기록 건수로 중복 가능하다. 공동 최다를 단독으로 쓰지 않는다. 스캔은 사이트 등록 표본으로만 설명한다.",
+		"구매 방식은 수집된 1등 판매점 기록만 건 단위로 설명한다. 장소 중복이 가능하고 1등 게임 수와는 다르다. 스캔은 사이트 등록 표본으로만 설명한다.",
 		"구매 방식이나 과거 기록으로 다음 추첨을 예측하지 않는다. 인과관계, 희귀성, 장기 추세, 인기, 지역별 유불리, 인용, 과장과 상투적 감상을 쓰지 않는다.",
 		"필수 키는 summary, lead, insight, seoDescription, recommended_stats이며 통계 항목은 {key,reason}이다. 허용 key는 " +
 			Object.keys(STATS_LINK_CATALOG).join(", ") +

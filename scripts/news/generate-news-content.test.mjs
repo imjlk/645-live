@@ -210,6 +210,8 @@ test("stale openings and malformed amounts fall back without discarding a fresh 
 		"총액은 1원이 아니라 1,628,391,980원이다.",
 		"제1255회 결과다.",
 		"한 게임에 999,999원이다.",
+		"이번 회차 본 번호는 7, 13, 16, 23, 24, 43번이다.",
+		"21~30번 구간에 두 개가 몰렸다.",
 	]) {
 		assert.equal(
 			sanitizeAiPayload({ lead: bad, insight }, 1241, base).lead,
@@ -233,6 +235,25 @@ test("only measured facts are eligible for headings without a previous draw", ()
 	assert.doesNotMatch(
 		[base.title, base.lead, base.heading, base.insight, base.summary].join(" "),
 		/직전|제1240회|증가|줄었다/,
+	);
+});
+
+test("purchase-method coverage counts known first-prize records and skips incomplete splits", () => {
+	const stores = [
+		{ address: "서울 중구", win_type: "1등", selection_type: "자동" },
+		{ address: "서울 중구", win_type: "2등", selection_type: "수동" },
+	];
+	const story = (rows) =>
+		fallbackPayload(draw, analyzeRound(draw, rows), previous, [
+			{ angle: "pairs" },
+		]);
+	assert.match(
+		story(stores).insight,
+		/1등 판매점 기록 1건의 구매 방식은 자동 1건/,
+	);
+	assert.doesNotMatch(
+		story([...stores, { address: "서울 중구", win_type: "1등" }]).heading,
+		/구매 방식/,
 	);
 });
 
