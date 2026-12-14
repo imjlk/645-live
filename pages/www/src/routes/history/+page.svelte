@@ -5,6 +5,7 @@ import { resolve } from "$app/paths";
 import ActivityInsights from "$lib/activity/ActivityInsights.svelte";
 import AdSlot from "$lib/components/ads/AdSlot.svelte";
 import SimpleBall from "$lib/components/SimpleBall.svelte";
+import GeneratorEntry from "$lib/generator/GeneratorEntry.svelte";
 import {
 	absoluteUrl,
 	createBreadcrumbSchema,
@@ -98,6 +99,7 @@ const ogImage = getGenericOgImage({
 					<div><dt>총 판매금액</dt><dd class="sales">{data.lottoNumbers.totSellamnt.toLocaleString()}<span>원</span></dd></div>
 				</dl>
 				<a href={resolve(`/winning-stores?round=${data.targetRound}`)} class="text-link">{data.targetRound}회 당첨 판매점 보기 <span aria-hidden="true">→</span></a>
+				<GeneratorEntry entry="history_result" />
 			{:else}<p class="empty-state">이 회차의 당첨 결과를 불러오지 못했어요. 다른 회차를 선택하거나 잠시 후 다시 확인해주세요.</p>{/if}
 		</section>
 		{#if data.lottoNumbers}<AdSlot placement="history-inline" format="horizontal" />{/if}

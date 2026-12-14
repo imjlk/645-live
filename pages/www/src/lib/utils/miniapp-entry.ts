@@ -1,5 +1,6 @@
 import * as publicEnv from "$env/static/public";
 import { trackEvent } from "$lib/utils/analytics";
+import { observeEntry } from "./observe-entry";
 
 export const MINIAPP_NAME = "645 번호 생성기";
 const defaultShareLink = "https://minion.toss.im/haA4J9Hj";
@@ -38,36 +39,7 @@ export function observeMiniappEntry(
 	element: HTMLElement,
 	placement: MiniappPlacement,
 ) {
-	if (!("IntersectionObserver" in window)) return;
-	let visible = false;
-	let counted = false;
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const cancel = () => {
-		clearTimeout(timer);
-		timer = undefined;
-	};
-	const update = () => {
-		cancel();
-		if (counted || !visible || document.visibilityState !== "visible") return;
-		timer = setTimeout(() => {
-			if (document.visibilityState !== "visible") return;
-			counted = true;
-			recordMiniappEntry("miniapp_banner_viewed", placement);
-			observer.disconnect();
-		}, 1000);
-	};
-	const observer = new IntersectionObserver(
-		(entries) => {
-			visible = entries.some((entry) => entry.intersectionRatio >= 0.5);
-			update();
-		},
-		{ threshold: [0, 0.5] },
+	return observeEntry(element, () =>
+		recordMiniappEntry("miniapp_banner_viewed", placement),
 	);
-	observer.observe(element);
-	document.addEventListener("visibilitychange", update);
-	return () => {
-		cancel();
-		observer.disconnect();
-		document.removeEventListener("visibilitychange", update);
-	};
 }

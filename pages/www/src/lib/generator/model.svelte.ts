@@ -135,7 +135,7 @@ function createModel(initial: GenerationPreview) {
 		return created;
 	}
 	function toggleSave(g: Generation) {
-		if (!ready) return;
+		if (!ready) return false;
 		try {
 			const latest = parseGenerations(localStorage.getItem(SAVED_KEY));
 			const exists = latest.some((s) => s.id === g.id);
@@ -148,8 +148,10 @@ function createModel(initial: GenerationPreview) {
 				? "이 기기의 보관함에서 삭제했어요."
 				: "이 기기에 보관했어요.";
 			error = "";
+			return !exists;
 		} catch (e) {
 			error = e instanceof Error ? e.message : "보관하지 못했어요.";
+			return false;
 		}
 	}
 	async function withdraw() {

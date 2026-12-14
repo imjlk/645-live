@@ -29,10 +29,14 @@ export function trackEvent(
 	parameters: EventParameters = {},
 ): void {
 	if (!browser || !import.meta.env.PROD) return;
-	(window as AnalyticsWindow).gtag?.("event", name, {
-		...safePageContext(),
-		...parameters,
-	});
+	try {
+		(window as AnalyticsWindow).gtag?.("event", name, {
+			...safePageContext(),
+			...parameters,
+		});
+	} catch {
+		// Optional analytics must not interrupt navigation or generation.
+	}
 }
 
 export function registerNavigationAnalytics(): () => void {

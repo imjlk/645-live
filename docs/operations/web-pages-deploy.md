@@ -20,3 +20,12 @@ main에 push하면 Cloudflare Git 연동이 자동 배포합니다. 대시보드
 - 수동 슬롯은 `PUBLIC_ADSENSE_SLOTS`(배포 환경 변수)에 실제 광고 단위 ID를 매핑해야 켜집니다. 키 목록은 `.env.example`에 있습니다.
 - 자동 광고는 계정 설정이라 코드의 슬롯과 별개입니다. QR·로그인·내 기록 페이지 제외, 카메라/입력/생성 버튼 제외 영역, 모바일 하단 탐색과 앵커 광고 중첩을 AdSense에서 점검합니다.
 - 자체 `ad_slot_visible` 이벤트는 Google Active View 공식 수치가 아닙니다. 수익 비교는 AdSense 보고와 기간·시간대·기기 기준을 맞춥니다.
+
+## 웹 번호 생성 경로
+
+GA4에서 이벤트 범위 맞춤 측정기준 `entry`를 등록하고, 배포일을 제외한 같은 요일 구성의 14일 단위로 비교합니다. `home_result`는 홈 당첨 결과, `history_result`는 회차 상세, `news_article`은 뉴스 본문 아래의 링크입니다. 그 외 경로는 `other`입니다. 공유된 링크도 같은 값으로 기록될 수 있습니다.
+
+- `generator_entry_viewed`는 탭이 보이고 링크의 절반 이상이 1초간 보이면 한 번 기록합니다. `generator_entry_clicked`는 클릭 시 기록하므로 빠른 클릭은 노출보다 먼저 잡힐 수 있습니다.
+- `generator_opened` → `generate_started` → `generate_complete` → `generate_saved`를 같은 세션에서 순서대로 거친 사용자 비율을 봅니다. 완료는 새 생성 요청이 확인된 경우, 보관은 해당 화면에서 생성한 각 결과를 처음 저장한 경우입니다. 이벤트 건수에는 반복 생성과 여러 조합 보관이 포함됩니다.
+- `generate_failed`는 조건 오류 등으로 생성이 중단된 경우입니다. `generate_unconfirmed`는 이번 요청의 새 결과가 확인되지 않은 경우로, 다른 탭의 대기 건 처리도 포함합니다. `generate_retry`는 이전 요청 재확인입니다.
+- 생성 완료율과 함께 AdSense 페이지 RPM, 세션당 조회수, 재방문을 확인합니다. 광고 차단이나 분석 거부로 이벤트가 빠질 수 있습니다. 이 경로만으로 개인별 광고수익이나 광고 클릭을 추정할 수 없습니다.
