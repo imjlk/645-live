@@ -2,6 +2,16 @@
 
 뉴스/회차 데이터 백필은 운영 데이터가 공개 URL에 반영되는지까지 확인합니다.
 
+## 발행 전 미리보기
+
+GitHub Actions의 `Generate Lotto News Content`에서 `preview`를 켜고 회차 또는 최근 회차 수를 지정합니다. 이미 발행된 기사도 대상으로 삼으며 파일 저장, 커밋, 배포, 검색 제출은 건너뜁니다. 로컬에서는 아래처럼 실행합니다.
+
+```bash
+NEWS_PREVIEW=true LOOKBACK_ROUNDS=3 USE_AI=true node scripts/news/generate-news-content.mjs
+```
+
+로그에서 `[news] preview`로 제목·요약·도입부·해설을 비교합니다. `source=glm-5.4`는 모델 문장이 채택된 경우이고, `source=computed`는 회차 데이터로 작성한 기본 문안입니다. 모델 기본값은 `glm-5.4`이며 GitHub Actions 변수 또는 로컬 환경의 `ZAI_MODEL`로 바꿀 수 있습니다. 키가 없거나 응답을 사용할 수 없으면 기본 문안을 사용합니다.
+
 ## News Backfill
 
 특정 회차 뉴스만 생성:
