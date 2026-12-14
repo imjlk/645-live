@@ -909,6 +909,7 @@ const openCheckedIn = async () => {
 	expect(sheet().props.open).toBe(true);
 };
 await openCheckedIn();
+expect(renderedText()).toContain("오늘 출석 완료");
 Object.assign(model, { generationCooling: true });
 await act(async () => root.update(<LottoScreen tab="make" />));
 expect(button("한 조합 더 만들기")?.props.disabled).toBe(true);

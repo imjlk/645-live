@@ -169,8 +169,8 @@ export function AttendancePanel({
 				<Text style={[s.title, { color: theme.text }]}>
 					{count === 7
 						? "7일을 모두 채웠어요!"
-						: state?.checkedIn
-							? "오늘 출석을 마쳤어요"
+						: state?.checkedIn && afterAttendance
+							? checkInLabel(state)
 							: "번호 만들고, 출석 도장 꾹"}
 				</Text>
 				<Text style={[s.body, { color: theme.muted }]}>
