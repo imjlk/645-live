@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount, tick } from "svelte";
+import { firstSaveForBatch, generatorEntry } from "$lib/generator/entry";
 import { useGenerator } from "$lib/generator/model.svelte";
 
 const generator = useGenerator();
@@ -30,7 +31,22 @@ const generatedLottoSets = $derived(generator.current.map((g) => g.numbers));
 let isLoading = $state(false);
 let coolingDown = $state(false);
 let cooldownTimer: ReturnType<typeof setTimeout>;
-onMount(() => () => clearTimeout(cooldownTimer));
+let entry: ReturnType<typeof generatorEntry> = "other";
+let firstSave = firstSaveForBatch([]);
+onMount(() => {
+	entry = generatorEntry(
+		new URLSearchParams(window.location.search).get("from"),
+	);
+	trackEvent("generator_opened", { entry });
+	return () => clearTimeout(cooldownTimer);
+});
+
+function toggleResult(index: number) {
+	const result = generator.current[index];
+	if (result && generator.toggleSave(result) && firstSave(result.id)) {
+		trackEvent("generate_saved", { entry });
+	}
+}
 let error = $state("");
 let copyMessage = $state("");
 let generatedConditions = $state("");
@@ -191,9 +207,11 @@ async function generateNumbers() {
 		coolingDown = false;
 	}, 1000);
 	if (generator.pending) {
+		trackEvent("generate_retry", { entry });
 		await generator.retry();
 		return;
 	}
+	trackEvent("generate_started", { entry });
 	error = "";
 	copyMessage = "";
 	try {
@@ -223,15 +241,21 @@ async function generateNumbers() {
 				await new Promise<void>((done) => setTimeout(done, 0));
 			}
 		}
-		if (!(await generator.publish(sets))) return;
+		if (!(await generator.publish(sets))) {
+			trackEvent("generate_unconfirmed", { entry });
+			return;
+		}
+		firstSave = firstSaveForBatch(generator.current);
 		generatedConditions = currentConditions;
 		trackEvent("generate_complete", {
+			entry,
 			count: sets.length,
 			filter_count: filterCount,
 			included_count: includedNumbers.size,
 			excluded_count: excludedNumbers.size,
 		});
 	} catch (caught) {
+		trackEvent("generate_failed", { entry });
 		error =
 			caught instanceof Error
 				? caught.message
@@ -350,7 +374,7 @@ const ogImage = getGenericOgImage({
 				<div class="results-title"><h2 id="results-heading">{generatedLottoSets.length ? `생성한 번호 ${generatedLottoSets.length}게임` : "생성한 번호"}</h2>{#if generatedLottoSets.length}<button class="btn btn-ghost btn-sm" onclick={copyResults}>전체 복사</button>{/if}</div>
 				{#if generatedLottoSets.length}
 					{#if resultsNeedUpdate}<p class="help-text" role="status">조건이 바뀌었어요. 다시 생성하면 새 조건이 반영됩니다.</p>{/if}
-					<ol class="result-list">{#each generatedLottoSets as numbers, index (`${index}-${numbers.join("-")}`)}<li><span class="game-index">{String(index + 1).padStart(2, "0")}</span><div class="result-balls">{#each numbers as number (number)}<SimpleBall {number} size="sm" />{/each}</div><button class="result-save" aria-pressed={generator.saved.some(g => g.id === generator.current[index]?.id)} onclick={() => generator.toggleSave(generator.current[index])}>{generator.saved.some(g => g.id === generator.current[index]?.id) ? "보관됨" : "보관"}</button></li>{/each}</ol>
+					<ol class="result-list">{#each generatedLottoSets as numbers, index (`${index}-${numbers.join("-")}`)}<li><span class="game-index">{String(index + 1).padStart(2, "0")}</span><div class="result-balls">{#each numbers as number (number)}<SimpleBall {number} size="sm" />{/each}</div><button class="result-save" aria-pressed={generator.saved.some(g => g.id === generator.current[index]?.id)} onclick={() => toggleResult(index)}>{generator.saved.some(g => g.id === generator.current[index]?.id) ? "보관됨" : "보관"}</button></li>{/each}</ol>
 				{:else}<div class="empty-results"><span class="empty-mark" aria-hidden="true">6 / 45</span><p>생성 버튼을 누르면 6개 번호가 한 게임으로 표시됩니다.</p></div>{/if}
 				<p class="sr-only" aria-live="polite">{generatedLottoSets.length ? `${generatedLottoSets.length}게임 생성 완료` : ""}</p>
 				{#if copyMessage}<p class="copy-message" role="status">{copyMessage}</p>{/if}

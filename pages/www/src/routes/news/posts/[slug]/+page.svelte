@@ -1,6 +1,7 @@
 <script lang="ts">
 import { JsonLd } from "svelte-meta-tags";
 import { resolve } from "$app/paths";
+import GeneratorEntry from "$lib/generator/GeneratorEntry.svelte";
 import {
 	AUTO_NEWS_AUTHOR_PATH,
 	createBreadcrumbSchema,
@@ -167,6 +168,7 @@ const Content = $derived(data.content);
 
 	<div class="article-main">
 		<NewsLayout><Content /></NewsLayout>
+		<GeneratorEntry entry="news_article" />
 
 		<footer class="article-footer">
 			<p>동행복권 공식 발표와 645.live 등록 스캔 집계를 바탕으로 자동 작성한 기사입니다. 과거 결과와 스캔 빈도는 다음 추첨의 당첨 가능성을 높이지 않습니다.</p>

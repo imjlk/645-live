@@ -8,6 +8,7 @@ import AdSlot from "$lib/components/ads/AdSlot.svelte";
 import StructuredAgentPage from "$lib/components/agent/StructuredAgentPage.svelte";
 import MiniappEntryBanner from "$lib/components/MiniappEntryBanner.svelte";
 import SimpleBall from "$lib/components/SimpleBall.svelte";
+import GeneratorEntry from "$lib/generator/GeneratorEntry.svelte";
 import HomeGenerationPreview from "$lib/generator/HomeGenerationPreview.svelte";
 import ScanStatusGrid from "$lib/modules/lotto/components/ScanStatusGrid.svelte";
 import {
@@ -243,6 +244,7 @@ const faq = [
       <div class="empty-result"><p>당첨 결과를 불러오지 못했어요.</p><a class="link link-primary" href={resolve("/history")}>회차별 결과 확인하기</a></div>
      {/if}
      <p class="data-note">공식 추첨 결과 기준 · <a href={resolve("/data-sources")}>데이터 출처</a>{#if draw}<a href={resolve(`/history?round=${draw.drwNo}`)}>회차 상세 보기 ↗</a>{/if}</p>
+     <GeneratorEntry entry="home_result" />
     </section>
     <section id="live-scans" class="home-section live-scans" aria-labelledby="scan-heading">
      <div class="section-heading"><h2 id="scan-heading">함께 모으는 실시간 스캔 현황</h2><span class="section-label">{scanRound}회 · 사이트 등록 기준</span></div>
