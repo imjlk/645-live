@@ -452,6 +452,24 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		model.recent.length >= RECENT_LIMIT &&
 		!!oldestRecent &&
 		!model.saved.some((item) => item.generationId === oldestRecent.id);
+	// The sheet can start a free generation. Ad, ticket and history-limit
+	// choices stay on the generator where all alternatives are visible.
+	const returnToGenerator = () => {
+		setPanel(null);
+		navigateTab("make");
+		scroll.current?.scrollTo({ y: 0, animated: true });
+	};
+	const chooseOnGenerator =
+		model.generationAdRequired || recentLimitAtRisk || tab !== "make";
+	const continueActive =
+		visible &&
+		sheetOpen &&
+		panel === "attendance" &&
+		model.foreground &&
+		!model.notificationPrompt &&
+		!model.busy &&
+		!!model.user &&
+		(chooseOnGenerator || !generationDisabled);
 	const saveGeneration = async (item: Generation) => {
 		setSavingGenerationId(item.id);
 		try {
@@ -909,6 +927,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											<View style={{ marginTop: 8 }}>
 												<AdFreeLink
 													entryPoint="generator_ad"
+													price={model.adFree.price}
 													bottomInset={tabBarHeight + insets.bottom}
 													active={
 														visible &&
@@ -1847,15 +1866,49 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 						<AttendancePanel
 							model={model}
 							afterAttendance={
-								model.current ? saveButton(model.current, "attendance") : null
+								model.current ? (
+									<View style={{ gap: 10 }}>
+										{saveButton(model.current, "attendance")}
+										{model.attendance?.checkedIn ? (
+											<ActionImpression
+												scope={actionTelemetry}
+												action="generation_cta"
+												source="attendance"
+												impressionKey={`${model.current.id}:${chooseOnGenerator ? "return" : "next"}`}
+												active={continueActive}
+											>
+												{(trackClick) => (
+													<Button
+														display="full"
+														style={firstSavePending ? "weak" : "fill"}
+														disabled={!continueActive}
+														onPress={() => {
+															if (!continueActive || !visibleRef.current)
+																return;
+															trackClick();
+															returnToGenerator();
+															if (!chooseOnGenerator)
+																void model.generate(
+																	hasOptions ? options : EMPTY_OPTIONS,
+																);
+														}}
+													>
+														{chooseOnGenerator
+															? model.generationAdRequired &&
+																generationTicket.showTicket
+																? "광고 또는 스킵권 선택하러 가기"
+																: "번호 만들기로 돌아가기"
+															: "한 조합 더 만들기"}
+													</Button>
+												)}
+											</ActionImpression>
+										) : null}
+									</View>
+								) : null
 							}
 							active={visible && sheetOpen && model.foreground}
 							onAdFree={openAdFree}
-							onGenerate={() => {
-								setPanel(null);
-								navigateTab("make");
-								scroll.current?.scrollTo({ y: 0, animated: true });
-							}}
+							onGenerate={returnToGenerator}
 						/>
 					) : null}
 					{panel === "settings" ? (

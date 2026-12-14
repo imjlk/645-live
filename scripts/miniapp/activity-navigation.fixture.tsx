@@ -890,8 +890,47 @@ Object.assign(model.context, { targetRound: recent.round + 1 });
 await act(async () => root.update(<LottoScreen tab="make" />));
 expect(renderedText()).toContain("✓ 보관함에 저장했어요");
 expect(button("광고 제거 알아보기")).toBeUndefined();
+const generated: unknown[][] = [];
+Object.assign(model, {
+	generate: async (...args: unknown[]) => {
+		generated.push(args);
+		return true;
+	},
+});
+const openCheckedIn = async () => {
+	await act(async () => {
+		root.root
+			.findAllByType("pressable")
+			.find(
+				(node) => node.props.accessibilityLabel === "오늘의 출석과 혜택 보기",
+			)
+			?.props.onPress();
+	});
+	expect(sheet().props.open).toBe(true);
+};
+await openCheckedIn();
+expect(renderedText()).toContain("오늘 출석 완료");
+Object.assign(model, { generationCooling: true });
+await act(async () => root.update(<LottoScreen tab="make" />));
+expect(button("한 조합 더 만들기")?.props.disabled).toBe(true);
+await act(async () => button("한 조합 더 만들기")?.props.onPress());
+expect(generated).toHaveLength(0);
+Object.assign(model, { generationCooling: false });
+await act(async () => root.update(<LottoScreen tab="make" />));
+await act(async () => button("한 조합 더 만들기")?.props.onPress());
+expect(sheet().props.open).toBe(false);
+expect(generated).toEqual([[EMPTY_OPTIONS]]);
+await act(async () => sheet().props.onExited());
 Object.assign(model, { generationAdRequired: true });
 await act(async () => root.update(<LottoScreen tab="make" />));
+await openCheckedIn();
+expect(button("한 조합 더 만들기")).toBeUndefined();
+await act(async () => button("번호 만들기로 돌아가기")?.props.onPress());
+expect(sheet().props.open).toBe(false);
+expect(generated).toHaveLength(1);
+await act(async () => sheet().props.onExited());
+expect(button("광고 보고 계속 만들기")).toBeDefined();
+expect(renderedText()).toContain("11,990원");
 const link = button("광고 제거 알아보기");
 expect(link).toBeDefined();
 await act(async () => {

@@ -157,6 +157,7 @@ export function AttendancePanel({
 		onAdFree && hasAdFreeOffer(model.adFree) ? (
 			<AdFreeLink
 				entryPoint={entry}
+				price={model.adFree.price}
 				active={active}
 				measure={model.adConfig?.purchaseLinkMetrics === true}
 				onOpen={() => onAdFree(entry)}
@@ -166,7 +167,11 @@ export function AttendancePanel({
 		<View style={s.content}>
 			<View style={s.intro}>
 				<Text style={[s.title, { color: theme.text }]}>
-					{count === 7 ? "7일을 모두 채웠어요!" : "번호 만들고, 출석 도장 꾹"}
+					{count === 7
+						? "7일을 모두 채웠어요!"
+						: state?.checkedIn && afterAttendance
+							? checkInLabel(state)
+							: "번호 만들고, 출석 도장 꾹"}
 				</Text>
 				<Text style={[s.body, { color: theme.muted }]}>
 					{state?.checkedIn
@@ -282,7 +287,7 @@ export function AttendancePanel({
 					) : null}
 				</View>
 			) : null}
-			{state?.checkedIn && checkInButton}
+			{state?.checkedIn && !afterAttendance && checkInButton}
 			{!checkInButton && !state?.restoreAfterGeneration ? (
 				<Button
 					display="full"
