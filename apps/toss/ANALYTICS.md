@@ -10,6 +10,8 @@ Use the existing Apps in Toss event logger. Never reinitialize the SDK logger or
 
 ## Product conversions
 
+After check-in, filter `lotto_generation_cta_viewed` and `lotto_generation_cta_clicked` by `source=attendance`. A tap can return to the generator to choose an ad or a ticket. Count successful follow-up generations separately with `services/trailbase/sql/33-after-attendance.sql`. Compare complete post-release days to an equal pre-release period. Verify actual ad revenue and purchase results separately. The product link can show a price, but `purchase_cta_viewed` still measures only the purchase button on the product page.
+
 Suggested primary conversion: `lotto_combination_saved`. Supporting conversions: `lotto_generation_succeeded` and `lotto_saved_results_viewed`. Revisit activity is a separate console metric. Verify the current console settings before changing them; metric changes take effect the following day.
 
 The console uses these three conversions, with saving as the representative conversion and the existing seven-day revisit definition for activity. Do not filter the core definitions by app version; compare versions in diagnostics instead. When an event is missing from the metric picker, check the full event inventory and load more picker entries before treating it as absent.

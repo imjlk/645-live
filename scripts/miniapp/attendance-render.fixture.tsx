@@ -241,6 +241,7 @@ await act(async () => {
 	);
 });
 expect(labels()).toContain("광고 제거 알아보기");
+expect(JSON.stringify(root.toJSON())).toContain("11,990원");
 root.root
 	.findAllByType("button")
 	.find((button) => button.props.children === "광고 제거 알아보기")
@@ -263,6 +264,7 @@ for (const state of [
 		);
 	});
 	expect(labels()).not.toContain("광고 제거 알아보기");
+	expect(JSON.stringify(root.toJSON())).not.toContain("11,990원");
 }
 const purchaseEntry = {
 	infoViewed: mock(() => {}),
