@@ -10,6 +10,7 @@ export function ActionImpression({
 	active,
 	bottomInset = 0,
 	onExposure,
+	timeThreshold = 0,
 	children,
 }: {
 	scope: ReturnType<typeof createActionTelemetryScope>;
@@ -19,6 +20,7 @@ export function ActionImpression({
 	active: boolean;
 	bottomInset?: number;
 	onExposure?: () => void;
+	timeThreshold?: number;
 	children: (trackClick: () => void) => ReactNode;
 }) {
 	const telemetry = scope(action, source);
@@ -28,6 +30,7 @@ export function ActionImpression({
 			observationKey={impressionKey}
 			bottomInset={bottomInset}
 			areaThreshold={0.5}
+			timeThreshold={timeThreshold}
 			onImpressionStart={() => {
 				if (active) {
 					telemetry.view(impressionKey);

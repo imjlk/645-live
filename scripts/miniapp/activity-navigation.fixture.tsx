@@ -112,8 +112,19 @@ mock.module("../../apps/toss/src/purchase-entry-telemetry", () => ({
 		clicked() {},
 	}),
 }));
+const journeys: Array<{ source: string; names: string[] }> = [];
 mock.module("../../apps/toss/src/journey-telemetry", () => ({
-	createJourneyFlow: () => ({ track() {} }),
+	createJourneyFlow: (source: string) => {
+		const entry = {
+			source,
+			names: [] as string[],
+			track(name: string) {
+				if (!entry.names.includes(name)) entry.names.push(name);
+			},
+		};
+		journeys.push(entry);
+		return entry;
+	},
 }));
 const reviewSources: string[] = [];
 mock.module("../../apps/toss/src/review-bridge", () => ({
@@ -911,6 +922,7 @@ expect(renderedText()).toContain("✓ 보관함에 저장했어요");
 expect(button("광고 제거 알아보기")).toBeUndefined();
 const generated: unknown[][] = [];
 Object.assign(model, {
+	adConfig: { placements: [], followUpMetrics: true },
 	generate: async (...args: unknown[]) => {
 		generated.push(args);
 		return true;
@@ -938,7 +950,14 @@ Object.assign(model, { generationCooling: false });
 await act(async () => root.update(<LottoScreen tab="make" />));
 await act(async () => button("한 조합 더 만들기")?.props.onPress());
 expect(sheet().props.open).toBe(false);
-expect(generated).toEqual([[EMPTY_OPTIONS]]);
+const freeFlow = journeys.find((j) => j.source === "attendance_free");
+expect(freeFlow?.names).toEqual([
+	"after_attendance_viewed",
+	"after_attendance_clicked",
+]);
+expect(generated).toEqual([
+	[EMPTY_OPTIONS, false, undefined, undefined, false, freeFlow],
+]);
 await act(async () => sheet().props.onExited());
 Object.assign(model, { generationAdRequired: true });
 await act(async () => root.update(<LottoScreen tab="make" />));
@@ -968,6 +987,71 @@ expect(generated).toHaveLength(1);
 Object.assign(model, { pendingGeneration: null });
 await act(async () => root.update(<LottoScreen tab="make" />));
 expect(button("광고 상태 다시 확인")).toBeUndefined();
+const backFlow = journeys.find((j) => j.source === "attendance_return");
+expect(backFlow?.names).toEqual([
+	"after_attendance_viewed",
+	"after_attendance_clicked",
+]);
+await act(async () => button("광고 보고 계속 만들기")?.props.onPress());
+expect(generated.at(-1)?.[5]).toBe(backFlow);
+await act(async () => button("광고 보고 계속 만들기")?.props.onPress());
+expect(generated.at(-1)?.[5]).toBeUndefined();
+const originalChoice = model.adSkipChoice;
+Object.assign(model, {
+	adSkipChoice: () => ({
+		...originalChoice(),
+		balance: 2,
+		showTicket: true,
+		ticketEnabled: true,
+	}),
+});
+await act(async () => root.update(<LottoScreen tab="make" />));
+await openCheckedIn();
+const beforeChoice = generated.length;
+await act(async () =>
+	button("광고 또는 스킵권 선택하러 가기")?.props.onPress(),
+);
+expect(generated).toHaveLength(beforeChoice);
+await act(async () => sheet().props.onExited());
+await act(async () =>
+	button("광고 스킵권 1장으로 만들기 · 보유 2장")?.props.onPress(),
+);
+expect(generated.at(-1)?.[4]).toBe(true);
+expect(generated.at(-1)?.[5]).toBe(
+	journeys.find((j) => j.source === "attendance_choice"),
+);
+expect(journeys.find((j) => j.source === "attendance_choice")?.names).toEqual([
+	"after_attendance_viewed",
+	"after_attendance_clicked",
+]);
+await openCheckedIn();
+await act(async () =>
+	button("광고 또는 스킵권 선택하러 가기")?.props.onPress(),
+);
+await act(async () => sheet().props.onExited());
+model.foreground = false;
+await act(async () => root.update(<LottoScreen tab="make" />));
+model.foreground = true;
+await act(async () => root.update(<LottoScreen tab="make" />));
+await act(async () => button("광고 보고 계속 만들기")?.props.onPress());
+expect(generated.at(-1)?.[5]).toBeUndefined();
+Object.assign(model, {
+	pendingGeneration: {
+		until: Date.now() + 60000,
+		checking: false,
+		offline: false,
+	},
+});
+await act(async () => root.update(<LottoScreen tab="make" />));
+await openCheckedIn();
+expect(button("광고 또는 스킵권 선택하러 가기")).toBeUndefined();
+const beforeReturn = generated.length;
+await act(async () => button("이전 광고 상태 확인하러 가기")?.props.onPress());
+expect(sheet().props.open).toBe(false);
+expect(generated).toHaveLength(beforeReturn);
+await act(async () => sheet().props.onExited());
+Object.assign(model, { adSkipChoice: originalChoice, pendingGeneration: null });
+await act(async () => root.update(<LottoScreen tab="make" />));
 expect(renderedText()).toContain("11,990원");
 const link = button("광고 제거 알아보기");
 expect(link).toBeDefined();

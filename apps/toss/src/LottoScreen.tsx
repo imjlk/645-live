@@ -466,6 +466,54 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	};
 	const chooseOnGenerator =
 		model.generationAdRequired || recentLimitAtRisk || tab !== "make";
+	const attendanceSource = !chooseOnGenerator
+		? "attendance_free"
+		: model.generationAdRequired && generationTicket.showTicket && !pendingAd
+			? "attendance_choice"
+			: "attendance_return";
+	const observeFollowUp =
+		model.adConfig?.followUpMetrics === true &&
+		!!model.attendance?.checkedIn &&
+		sheetOpen &&
+		panel === "attendance" &&
+		!!model.current;
+	// The local key resets attribution when the principal, day or combination changes.
+	const visitKey = `${model.user?.id}:${model.attendance?.day}:${model.current?.id}:${model.context?.targetRound}`;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: One flow per open sheet, combination and button.
+	const followUpFlow = useMemo(
+		() => (observeFollowUp ? createJourneyFlow(attendanceSource) : undefined),
+		[visitKey, observeFollowUp, attendanceSource],
+	);
+	const nextChoice = useRef<{
+		key: string;
+		until: number;
+		flow: ReturnType<typeof createJourneyFlow>;
+	} | null>(null);
+	useEffect(() => {
+		if (
+			!visible ||
+			tab !== "make" ||
+			!model.foreground ||
+			sheetOpen ||
+			model.notificationPrompt ||
+			nextChoice.current?.key !== visitKey
+		)
+			nextChoice.current = null;
+	}, [
+		visible,
+		tab,
+		model.foreground,
+		sheetOpen,
+		model.notificationPrompt,
+		visitKey,
+	]);
+	const consumeChoice = () => {
+		const choice = nextChoice.current;
+		nextChoice.current = null;
+		return choice && choice.key === visitKey && Date.now() < choice.until
+			? choice.flow
+			: undefined;
+	};
 	const continueActive =
 		visible &&
 		sheetOpen &&
@@ -995,6 +1043,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 																			model.generationAdRequired,
 																			adFlow,
 																			() => visibleRef.current,
+																			false,
+																			consumeChoice(),
 																		),
 																	);
 																}}
@@ -1060,6 +1110,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 															undefined,
 															() => visibleRef.current,
 															true,
+															consumeChoice(),
 														)
 													}
 												>
@@ -1970,7 +2021,11 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												scope={actionTelemetry}
 												action="generation_cta"
 												source="attendance"
-												impressionKey={`${model.current.id}:${chooseOnGenerator ? "return" : "next"}`}
+												impressionKey={`${model.current.id}:${attendanceSource}`}
+												timeThreshold={1000}
+												onExposure={() =>
+													followUpFlow?.track("after_attendance_viewed")
+												}
 												active={continueActive}
 											>
 												{(trackClick) => (
@@ -1982,19 +2037,40 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 															if (!continueActive || !visibleRef.current)
 																return;
 															trackClick();
+															followUpFlow?.track("after_attendance_clicked");
+															nextChoice.current =
+																chooseOnGenerator &&
+																followUpFlow &&
+																tab === "make"
+																	? {
+																			key: visitKey,
+																			until: Date.now() + 60000,
+																			flow: followUpFlow,
+																		}
+																	: null;
 															returnToGenerator();
-															if (!chooseOnGenerator)
+															if (!chooseOnGenerator) {
+																const requested = hasOptions
+																	? options
+																	: EMPTY_OPTIONS;
 																void model.generate(
-																	hasOptions ? options : EMPTY_OPTIONS,
+																	requested,
+																	false,
+																	undefined,
+																	undefined,
+																	false,
+																	followUpFlow,
 																);
+															}
 														}}
 													>
-														{chooseOnGenerator
-															? model.generationAdRequired &&
-																generationTicket.showTicket
+														{attendanceSource === "attendance_free"
+															? "한 조합 더 만들기"
+															: attendanceSource === "attendance_choice"
 																? "광고 또는 스킵권 선택하러 가기"
-																: "번호 만들기로 돌아가기"
-															: "한 조합 더 만들기"}
+																: pendingAd
+																	? "이전 광고 상태 확인하러 가기"
+																	: "번호 만들기로 돌아가기"}
 													</Button>
 												)}
 											</ActionImpression>

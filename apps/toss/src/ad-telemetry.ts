@@ -31,6 +31,8 @@ export type AdMetric =
 	| "round_result_viewed"
 	| "results_prompt_viewed"
 	| "results_prompt_clicked"
+	| "after_attendance_viewed"
+	| "after_attendance_clicked"
 	| "journey_entered"
 	| "generation_cta_viewed"
 	| "journey_generation_started"
@@ -246,6 +248,8 @@ export function bindAdMetrics(
 				({ eventName }) =>
 					eventName.startsWith("purchase_") ||
 					eventName.startsWith("round_") ||
+					eventName === "after_attendance_clicked" ||
+					eventName === "results_prompt_clicked" ||
 					eventName.startsWith("first_generation_copy_") ||
 					eventName.startsWith("completion_") ||
 					eventName === "completed" ||

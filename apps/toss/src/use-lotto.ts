@@ -1124,6 +1124,7 @@ export function useLotto() {
 			canShow?: () => boolean,
 			// A ticket chosen first never calls the ad SDK or preloads an ad.
 			useTicket = false,
+			attendanceFlow?: AdFlow,
 		) => {
 			if (
 				!generationReady ||
@@ -1148,7 +1149,7 @@ export function useLotto() {
 							policy: adPolicyLabel(adConfig?.generationAdPolicy),
 						}))
 					: undefined;
-			const journey = createJourneyFlow("generator");
+			const journey = attendanceFlow ?? createJourneyFlow("generator");
 			let route = adFree.owned
 				? "ad_free"
 				: useTicket
