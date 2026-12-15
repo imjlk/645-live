@@ -930,6 +930,25 @@ expect(sheet().props.open).toBe(false);
 expect(generated).toHaveLength(1);
 await act(async () => sheet().props.onExited());
 expect(button("광고 보고 계속 만들기")).toBeDefined();
+let pendingChecks = 0;
+Object.assign(model, {
+	pendingGeneration: {
+		until: Date.now() + 120000,
+		checking: false,
+		offline: false,
+	},
+	checkPendingGeneration: () => {
+		pendingChecks++;
+	},
+});
+await act(async () => root.update(<LottoScreen tab="make" />));
+expect(button("이전 광고 처리 중")?.props.disabled).toBe(true);
+await act(async () => button("광고 상태 다시 확인")?.props.onPress());
+expect(pendingChecks).toBe(1);
+expect(generated).toHaveLength(1);
+Object.assign(model, { pendingGeneration: null });
+await act(async () => root.update(<LottoScreen tab="make" />));
+expect(button("광고 상태 다시 확인")).toBeUndefined();
 expect(renderedText()).toContain("11,990원");
 const link = button("광고 제거 알아보기");
 expect(link).toBeDefined();

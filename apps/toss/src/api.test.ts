@@ -18,6 +18,7 @@ const adLoads: string[] = [];
 let loadGate: (() => void) | null = null;
 let sessionFailure: Error | null = null;
 const clearedAdReceipts: string[] = [];
+let storedAdReceipt: string | null = null;
 let notificationResult = "newAgreement";
 const adEvents = [
 	"requested",
@@ -90,7 +91,8 @@ mock.module("@apps-in-toss/web-framework", () => ({
 mock.module("./web/session", () => ({
 	createSessionStorage: () => ({
 		storage: {
-			getItem: async () => null,
+			getItem: async (key: string) =>
+				key.includes(".adCompletion.") ? storedAdReceipt : null,
 			setItem: async (key: string, value: string) => {
 				if (key.includes(".adCompletion.") && value === "null")
 					clearedAdReceipts.push(key);
@@ -152,6 +154,7 @@ afterEach(() => {
 	loadGate = null;
 	sessionFailure = null;
 	clearedAdReceipts.length = 0;
+	storedAdReceipt = null;
 	adEvents.splice(
 		0,
 		adEvents.length,
@@ -161,6 +164,41 @@ afterEach(() => {
 		"userEarnedReward",
 		"dismissed",
 	);
+});
+
+test("a pending request is a distinct failed start and never opens an ad", async () => {
+	const metrics: Parameters<AdMetricSink>[0][] = [];
+	const controller = createAdController({
+		startAd: async () => {
+			throw new kit.TrailBaseHttpError("pending", {
+				status: 409,
+				statusText: "Conflict",
+				payload: { error: { code: "AD_IN_PROGRESS" } },
+			});
+		},
+		completeAd: async () => {
+			throw new Error("unexpected completion");
+		},
+	});
+	const flow = createAdFlow(
+		createAdTelemetry((event) => {
+			metrics.push(event);
+		}),
+		{ placement: "generation_continue" },
+	);
+	try {
+		await expect(
+			controller.unlock("generation_continue", true, flow),
+		).rejects.toThrow("pending");
+		expect(metrics.map((event) => event.params.outcome)).toEqual([
+			"",
+			"AD_IN_PROGRESS",
+		]);
+		expect(adLoads).toEqual([]);
+		expect(adShowCount).toBe(0);
+	} finally {
+		controller.dispose();
+	}
 });
 
 test("full-screen requests are lazy and load only the server-selected group after a choice", async () => {
@@ -772,6 +810,41 @@ test("result notifications require native consent, deduplicate rounds, and never
 		await setResultNotification(api, "result-template", false, [1243]),
 	).toBe(false);
 	expect(calls).toHaveLength(1);
+});
+
+test("checking pending generation is read-only and never delays a recoverable completion", async () => {
+	globalThis.fetch = (async () =>
+		json({
+			user: { id: "fixture-user", displayName: "fixture" },
+			authTokens: {
+				authToken: "fixture",
+				refreshToken: "refresh",
+				csrfToken: "csrf",
+			},
+		})) as typeof fetch;
+	const paths: string[] = [];
+	fetchPath = async (path, options) => {
+		paths.push(`${options?.method} ${path}`);
+		return json({ pendingGenerationAdMs: 120000 });
+	};
+	const api = createApi();
+	try {
+		expect(await api.pendingGenerationDelay()).toBe(120000);
+		storedAdReceipt = JSON.stringify({
+			id: "pending",
+			placement: "generation_continue",
+			savedAt: Date.now(),
+			events: ["show", "dismissed"],
+			opportunityKey: "ticket-key",
+		});
+		expect(await api.pendingGenerationDelay()).toBe(0);
+		expect(paths).toEqual([
+			"GET /api/app/v1/ads/config",
+			"GET /api/app/v1/ads/config",
+		]);
+	} finally {
+		api.dispose();
+	}
 });
 
 test("attendance after check-in never reuses a pending pre-mutation snapshot", async () => {

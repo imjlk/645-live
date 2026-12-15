@@ -34,6 +34,7 @@ import {
 	FeatureAccessPrompt,
 	type FeatureRequest,
 } from "./FeatureAccessPrompt";
+import { GenerationAdWaitNotice } from "./GenerationAdWaitNotice";
 import { GenerationInsightPreview } from "./GenerationInsightPreview";
 import { GeneratorAttendanceEntry } from "./GeneratorAttendanceEntry";
 import { generationOptionsError } from "./generation-options";
@@ -165,9 +166,11 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const generationPrimary = !attendancePending && !firstSavePending;
 	const generationLabel = model.current ? "새 번호 만들기" : "번호 만들기";
 	const generationTicket = model.adSkipChoice("generation_continue");
+	const pendingAd = model.generationAdRequired ? model.pendingGeneration : null;
 	const generationPreparing = !model.generationReady && !model.error;
 	const generationDisabled =
 		!!model.busy ||
+		!!pendingAd ||
 		model.generationCooling ||
 		!model.user ||
 		!model.generationReady ||
@@ -799,7 +802,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												visible &&
 												!sheetOpen &&
 												model.foreground &&
-												model.generationReady
+												model.generationReady &&
+												!pendingAd
 											}
 											impressionKey={`${model.attendance?.day}:generator`}
 											event="generation_cta_viewed"
@@ -830,7 +834,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											>
 												{(trackClick) => (
 													<AdCtaImpression
-														enabled={model.generationAdRequired}
+														enabled={model.generationAdRequired && !pendingAd}
 														policy={adPolicyLabel(
 															model.adConfig?.generationAdPolicy,
 														)}
@@ -882,6 +886,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 																	</span>
 																) : !model.generationReady ? (
 																	"연결 확인 필요"
+																) : pendingAd ? (
+																	"이전 광고 처리 중"
 																) : model.generationAdRequired ? (
 																	"광고 보고 계속 만들기"
 																) : copyArm === "six_numbers" ? (
@@ -895,7 +901,14 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												)}
 											</ActionImpression>
 										</JourneyImpression>
-										{model.generationAdRequired &&
+										{pendingAd ? (
+											<GenerationAdWaitNotice
+												wait={pendingAd}
+												onCheck={() => void model.checkPendingGeneration()}
+											/>
+										) : null}
+										{!pendingAd &&
+										model.generationAdRequired &&
 										generationTicket.showTicket ? (
 											<View style={{ marginTop: 10 }}>
 												<Button
@@ -954,7 +967,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												onPress={() => setPanel("attendance")}
 											/>
 										) : null}
-										{model.generationAdRequired ? (
+										{model.generationAdRequired && !pendingAd ? (
 											<Text style={[s.caption, muted, { marginTop: 8 }]}>
 												{generationTicket.showTicket
 													? "광고 한 번을 보거나 스킵권 1장을 사용하면 다시 여러 번 번호를 만들 수 있어요."
