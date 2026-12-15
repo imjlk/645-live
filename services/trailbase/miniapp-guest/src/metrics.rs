@@ -129,6 +129,16 @@ fn validate(event: &Event, expected: &str) -> ApiResult<()> {
     );
     let p = &event.event_payload;
     let study_event = match event.event_name.as_str() {
+        "after_attendance_viewed" | "after_attendance_clicked" => {
+            p.outcome.is_empty()
+                && matches!(
+                    p.entry_point.as_str(),
+                    "attendance_free" | "attendance_choice" | "attendance_return"
+                )
+        }
+        "results_prompt_viewed" | "results_prompt_clicked" => {
+            p.entry_point == "saved" && matches!(p.outcome.as_str(), "generator" | "live")
+        }
         "first_generation_copy_viewed" | "first_generation_copy_clicked" => {
             matches!(p.outcome.as_str(), "control" | "six_numbers") && p.entry_point == "generator"
         }
@@ -390,6 +400,32 @@ mod tests {
         assert!(
             serde_json::from_str::<Props>(&raw.replace("\"placement\"", "\"orderId\"")).is_err()
         );
+    }
+    #[test]
+    fn follow_up_metrics_require_a_known_button_and_surface() {
+        let raw = r#"{"placement":"app_journey","format":"product","policy":"journey-v1","flow_id":"f","outcome":"","entry_point":"attendance_free","app_version":"2.3.8","session_id":"s","event_id":"s-1"}"#;
+        let mut e = Event {
+            event_name: "after_attendance_viewed".into(),
+            event_payload: serde_json::from_str(raw).unwrap(),
+            client_created_at: 1,
+        };
+        for name in ["after_attendance_viewed", "after_attendance_clicked"] {
+            e.event_name = name.into();
+            for entry in ["attendance_free", "attendance_choice", "attendance_return"] {
+                e.event_payload.entry_point = entry.into();
+                assert!(validate(&e, "control").is_ok());
+            }
+            e.event_payload.entry_point = "generator".into();
+            assert!(validate(&e, "control").is_err());
+        }
+        e.event_payload.entry_point = "saved".into();
+        for name in ["results_prompt_viewed", "results_prompt_clicked"] {
+            e.event_name = name.into();
+            e.event_payload.outcome = "live".into();
+            assert!(validate(&e, "control").is_ok());
+            e.event_payload.outcome = "unknown".into();
+            assert!(validate(&e, "control").is_err());
+        }
     }
     #[test]
     fn journey_metrics_cannot_impersonate_ad_completion() {
