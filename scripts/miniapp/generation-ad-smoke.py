@@ -154,8 +154,16 @@ def run():
             expect(status, 200, 'rewarded start')
             assert ad['format'] == 'rewarded'
             _, other = account()
+            def pending_ms(headers):
+                status, config = request(base, '/api/app/v1/ads/config', headers=headers)
+                expect(status, 200, 'read pending generation status')
+                assert config['followUpMetrics'] is True
+                return config['pendingGenerationAdMs']
+            assert 0 < pending_ms(auth) <= 300000
+            assert pending_ms(other) == 0
             expect(complete(other, ad, ['show', 'userEarnedReward'])[0], 404, 'other account cannot complete a session')
             expect(complete(auth, ad, ['show', 'impression', 'dismissed'])[0], 409, 'reward dismissal grants nothing')
+            assert pending_ms(auth) == 0
             assert progress(user)['remaining'] == 0
             # A shared cap/cooldown allows generation instead of blocking it.
             assert not request(base, '/api/app/v1/ads/config', headers=auth)[1]['generationAdRequired']

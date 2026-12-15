@@ -36,6 +36,14 @@ pub(crate) async fn config(req: &mut Request) -> ApiResult<Json> {
     let now = db::now_ms_tx(&mut tx)?;
     let generation_ad_required = generation_ads::required(&mut tx, &user.id, now)?;
     let generation_ad_policy = generation_ads::device_policy(&mut tx)?;
+    // A display hint only. The start and ticket transactions remain authoritative.
+    let pending = db::tx_query(
+        &mut tx,
+        "SELECT coalesce(max(expires_at),?2)-?2 FROM ait_lotto_ad_sessions
+         WHERE user_id=?1 AND status='pending' AND placement='generation_continue' AND expires_at>?2",
+        &[Value::Blob(user.id.clone()), Value::Integer(now)],
+    )?;
+    let pending_ms = db::integer(&pending[0][0], "pending_ms")?;
     let rows = db::tx_query(
         &mut tx,
         "SELECT placement, enabled, rewarded_group_id, interstitial_group_id, rewarded_weight, pass_duration_ms FROM ait_lotto_ad_placements",
@@ -83,7 +91,7 @@ pub(crate) async fn config(req: &mut Request) -> ApiResult<Json> {
         feed_inline_groups.extend(inline_banner.clone());
     }
     Ok(
-        json!({"purchaseLinkMetrics":true,"adFreeSku":settings::string("AIT_AD_FREE_SKU"),"featureAccess":"basic","featureAdPolicy":{"minUses":3,"maxUses":15},"placements":placements,"passes":passes,"testMode":test,"bannerGroupId":inline_banner,"bannerGroups":{"inline":inline_banner,"card":card_banner},"feedInlineGroupIds":feed_inline_groups,"generationAdRequired":generation_ad_required,"generationAdPolicy":generation_ad_policy,"serverTime":now}),
+        json!({"pendingGenerationAdMs":pending_ms,"followUpMetrics":true,"purchaseLinkMetrics":true,"adFreeSku":settings::string("AIT_AD_FREE_SKU"),"featureAccess":"basic","featureAdPolicy":{"minUses":3,"maxUses":15},"placements":placements,"passes":passes,"testMode":test,"bannerGroupId":inline_banner,"bannerGroups":{"inline":inline_banner,"card":card_banner},"feedInlineGroupIds":feed_inline_groups,"generationAdRequired":generation_ad_required,"generationAdPolicy":generation_ad_policy,"serverTime":now}),
     )
 }
 /// The global usage cap and cooldown span placements to limit full-screen ad pressure.
