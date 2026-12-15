@@ -22,6 +22,7 @@ export type ProductEvent =
 	| "insights_detail_viewed"
 	| "insights_patterns_viewed"
 	| "results_return_opened"
+	| "saved_confirmation_opened"
 	| "notification_result_opened"
 	| "saved_comparison_viewed"
 	| "review_requested"

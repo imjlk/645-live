@@ -29,6 +29,8 @@ export type AdMetric =
 	| "first_generation_copy_clicked"
 	| "round_combination_saved"
 	| "round_result_viewed"
+	| "results_prompt_viewed"
+	| "results_prompt_clicked"
 	| "journey_entered"
 	| "generation_cta_viewed"
 	| "journey_generation_started"

@@ -216,7 +216,8 @@ mock.module("../../apps/toss/src/AdCtaImpression", () => ({
 	}) => children((action) => action(undefined)),
 }));
 mock.module("../../apps/toss/src/LiveFeed", () => ({
-	LiveFeed: host("liveFeed"),
+	LiveFeed: (props: { resultPrompt?: React.ReactNode }) =>
+		React.createElement("liveFeed", props, props.resultPrompt),
 	GenerationRow: host("generationRow"),
 	relativeTime: () => "",
 }));
@@ -524,6 +525,15 @@ await act(async () => {
 	root = create(<LottoScreen tab="make" />);
 });
 expect(renderedText()).toContain("보관한 ");
+currentTab = "live";
+await act(async () => root.update(<LottoScreen tab="live" />));
+expect(
+	root.root
+		.findAllByType("button")
+		.some((n) => n.props.children === "보관한 번호 결과 보기"),
+).toBe(true);
+currentTab = "make";
+await act(async () => root.update(<LottoScreen tab="make" />));
 const homeButtons = root.root.findAllByType("button");
 expect(homeButtons[0].props.children).toBe("보관한 번호 결과 보기");
 expect(
@@ -544,7 +554,7 @@ await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
 });
 expect(renderedText()).toContain("개 결과");
-// The summary can be below the banner. Rendering the saved screen is not reading its result.
+// Opening the saved screen is not reading the result until the summary is visible.
 expect(
 	model.saved.filter((i) => i.round === 1243).every((i) => !i.viewedResult),
 ).toBe(true);
@@ -886,6 +896,15 @@ await act(async () => root.update(<LottoScreen tab="make" />));
 expect(renderedText()).toContain(
 	"✓ 보관 완료 · 11월 21일 추첨 후 보관함에서 확인",
 );
+const openSaved = root.root
+	.findAllByType("pressable")
+	.find((n) => n.props.accessibilityLabel?.endsWith("보관함 열기"));
+expect(openSaved).toBeDefined();
+await act(async () => openSaved?.props.onPress());
+expect(jumps.at(-1)).toEqual(["saved", { round: recent.round, entry: "home" }]);
+expect(productEvents).toContain("saved_confirmation_opened");
+currentTab = "make";
+savedTarget = {};
 Object.assign(model.context, { targetRound: recent.round + 1 });
 await act(async () => root.update(<LottoScreen tab="make" />));
 expect(renderedText()).toContain("✓ 보관함에 저장했어요");
