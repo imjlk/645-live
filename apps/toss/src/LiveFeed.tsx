@@ -1,5 +1,12 @@
 import type { Feed, Generation } from "@645/lotto-core";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { AdConfig } from "./api";
 import { Balls } from "./Balls";
 import { Banner } from "./Banner";
@@ -85,6 +92,7 @@ export const GenerationRow = memo(function GenerationRow({
 });
 
 export function LiveFeed({
+	resultPrompt,
 	bottomInset = 0,
 	feed,
 	myGeneration,
@@ -103,6 +111,7 @@ export function LiveFeed({
 	onNumberPress,
 }: {
 	bottomInset?: number;
+	resultPrompt?: ReactNode;
 	feed: Feed | null;
 	myGeneration: Generation | null;
 	history: FeedHistory;
@@ -237,6 +246,7 @@ export function LiveFeed({
 				}
 				ListHeaderComponent={
 					<View>
+						{resultPrompt}
 						<View style={s.row}>
 							<Text style={[s.eyebrow, { color: theme.blue }]}>
 								{feed?.round ?? "이번"}회 실시간 활동

@@ -1,5 +1,22 @@
 # Conversion and ad diagnostics
 
+## Follow-up actions
+
+SQL 34 groups the first generation attempt following the attendance button by
+`attendance_free` (direct), `attendance_choice` (ad or ticket), or
+`attendance_return` (return to generator). The latter two consume their
+in-memory attribution once on the next main generation or ticket action within
+60 seconds. Another sheet, a background transition, a different tab, account,
+combination or round clears the attribution. The time limit applies to the
+choice, never to viewing the ad. Outcome `ad_recovered` is a completed generation
+but does not count as a new ad. A collision reports `ad_in_progress`.
+
+The results prompt records `generator` and `live` separately. An impression
+requires 50% visibility for a second or a tap. An open does not mark a result
+read. The visible saved summary still owns that observation. Both additions
+require the server's `followUpMetrics` flag to avoid submitting unsupported
+events to an older server.
+
 ## Optional shopping recommendations
 
 `lotto_shopping_viewed`, `lotto_shopping_clicked`, `lotto_shopping_opened`, and `lotto_shopping_open_failed` use bounded `placement` (`generator` or `previous_results`), `product_id`, and `app_version`. No affiliate URL, product title, user identity or purchase data enters event parameters. Local preview does not send production events.

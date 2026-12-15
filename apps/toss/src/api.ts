@@ -20,6 +20,7 @@ import {
 	toTrailBaseSdkTokens,
 } from "@trailbase-apps-in-toss-kit/trailbase-client";
 import { initClient } from "trailbase";
+import { normalizeAdCompletion } from "./ad-completion";
 import {
 	type AttendanceProgress,
 	attendanceReady,
@@ -60,6 +61,8 @@ export type LocalAttendanceAction =
 	  }
 	| { action: "restore" };
 export type AdConfig = {
+	pendingGenerationAdMs?: number;
+	followUpMetrics?: boolean;
 	adFreeSku?: string | null;
 	purchaseLinkMetrics?: boolean;
 	placements: {
@@ -429,8 +432,33 @@ export function createApi() {
 			if (attendanceRead === pending) attendanceRead = null;
 		});
 	}
+	async function pendingDelay(config: AdConfig, principalId: string) {
+		if (!config.pendingGenerationAdMs) return config.pendingGenerationAdMs;
+		// Do not hold a completed ad behind its own still-pending server session.
+		// The ad controller will settle the private receipt before starting a new ad.
+		try {
+			const raw = await storage.storage.getItem(
+				`${runtime.storageKey}.adCompletion.v1.${principalId}`,
+			);
+			if (
+				normalizeAdCompletion(JSON.parse(raw ?? "null"))?.placement ===
+				"generation_continue"
+			)
+				return 0;
+		} catch {
+			// Storage is optional. Never grant access based on a read failure.
+		}
+		return config.pendingGenerationAdMs;
+	}
 	return {
 		purchase: storage.adapter.purchase,
+		async pendingGenerationDelay() {
+			const principal = await ensure();
+			return pendingDelay(
+				await request<AdConfig>("/api/app/v1/ads/config"),
+				principal.id,
+			);
+		},
 		adCompletionScope: async () => {
 			const principal = await ensure();
 			return {
@@ -518,6 +546,7 @@ export function createApi() {
 			generationPrincipal = principal.id;
 			return {
 				...config,
+				pendingGenerationAdMs: await pendingDelay(config, principal.id),
 				generationAdPolicy: generationExperimentPolicy(
 					config.generationAdPolicy,
 					principal.id,

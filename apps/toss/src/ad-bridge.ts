@@ -266,7 +266,13 @@ export function createAdController(
 					throw error;
 				}
 			} catch (error) {
-				flow.track("failed", "request_error");
+				const code = apiErrorCode(error);
+				flow.track(
+					"failed",
+					code === "AD_IN_PROGRESS" || code === "INVALID_OPPORTUNITY"
+						? code
+						: "request_error",
+				);
 				throw error;
 			} finally {
 				activeFlow = null;

@@ -14,7 +14,7 @@
 	},
 	"dependencies": {
 		"@645/lotto-core": "workspace:*",
-		"@apps-in-toss/web-framework": "3.9.0",
+		"@apps-in-toss/web-framework": "3.13.0",
 		"@emotion/react": "^11.14.0",
 		"@toss/tds-mobile": "2.5.1",
 		"@toss/tds-mobile-ait": "2.5.1",
@@ -27,7 +27,7 @@
 	},
 	"devDependencies": {
 		"@apps-in-toss/ait-format": "1.0.0",
-		"@apps-in-toss/devtools": "3.9.0",
+		"@apps-in-toss/devtools": "3.13.0",
 		"@types/node": "^22.19.19",
 		"@types/react": "18.3.28",
 		"@types/react-dom": "^18.3.0",

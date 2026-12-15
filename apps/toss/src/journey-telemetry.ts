@@ -4,7 +4,13 @@ import { adTelemetry } from "./telemetry";
 
 /** Shared optional analytics transport; no counters or reward decisions depend on it. */
 export function createJourneyFlow(
-	entryPoint: "generator" | "attendance" | "saved",
+	entryPoint:
+		| "generator"
+		| "attendance"
+		| "saved"
+		| "attendance_free"
+		| "attendance_choice"
+		| "attendance_return",
 ) {
 	return createAdFlow(adTelemetry, {
 		placement: "app_journey",

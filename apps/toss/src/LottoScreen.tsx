@@ -34,6 +34,7 @@ import {
 	FeatureAccessPrompt,
 	type FeatureRequest,
 } from "./FeatureAccessPrompt";
+import { GenerationAdWaitNotice } from "./GenerationAdWaitNotice";
 import { GenerationInsightPreview } from "./GenerationInsightPreview";
 import { GeneratorAttendanceEntry } from "./GeneratorAttendanceEntry";
 import { generationOptionsError } from "./generation-options";
@@ -165,9 +166,11 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const generationPrimary = !attendancePending && !firstSavePending;
 	const generationLabel = model.current ? "새 번호 만들기" : "번호 만들기";
 	const generationTicket = model.adSkipChoice("generation_continue");
+	const pendingAd = model.generationAdRequired ? model.pendingGeneration : null;
 	const generationPreparing = !model.generationReady && !model.error;
 	const generationDisabled =
 		!!model.busy ||
+		!!pendingAd ||
 		model.generationCooling ||
 		!model.user ||
 		!model.generationReady ||
@@ -208,6 +211,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const { width } = useWindowDimensions();
 	const { tabBarHeight, presentOverlay, savedTarget } = useTabShell();
 	const [savedPage, setSavedPage] = useState(0);
+	const scroll = useRef<ScrollView>(null);
 	const [savedFilter, setSavedFilter] = useState<SavedFilter>("all");
 	const [selectedRound, setSelectedRound] = useState<number | null>(null);
 	const [linkedRound, setLinkedRound] = useState<number | null>(null);
@@ -223,6 +227,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		if (!visible || tab !== "saved" || !savedTarget?.round) return;
 		setSelectedRound(savedTarget.round);
 		setLinkedRound(savedTarget.round);
+		scroll.current?.scrollTo({ y: 0, animated: false });
 		setSavedFilter("all");
 		setSavedPage(0);
 		if (savedTarget.entry === "notification")
@@ -461,6 +466,54 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	};
 	const chooseOnGenerator =
 		model.generationAdRequired || recentLimitAtRisk || tab !== "make";
+	const attendanceSource = !chooseOnGenerator
+		? "attendance_free"
+		: model.generationAdRequired && generationTicket.showTicket && !pendingAd
+			? "attendance_choice"
+			: "attendance_return";
+	const observeFollowUp =
+		model.adConfig?.followUpMetrics === true &&
+		!!model.attendance?.checkedIn &&
+		sheetOpen &&
+		panel === "attendance" &&
+		!!model.current;
+	// The local key resets attribution when the principal, day or combination changes.
+	const visitKey = `${model.user?.id}:${model.attendance?.day}:${model.current?.id}:${model.context?.targetRound}`;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: One flow per open sheet, combination and button.
+	const followUpFlow = useMemo(
+		() => (observeFollowUp ? createJourneyFlow(attendanceSource) : undefined),
+		[visitKey, observeFollowUp, attendanceSource],
+	);
+	const nextChoice = useRef<{
+		key: string;
+		until: number;
+		flow: ReturnType<typeof createJourneyFlow>;
+	} | null>(null);
+	useEffect(() => {
+		if (
+			!visible ||
+			tab !== "make" ||
+			!model.foreground ||
+			sheetOpen ||
+			model.notificationPrompt ||
+			nextChoice.current?.key !== visitKey
+		)
+			nextChoice.current = null;
+	}, [
+		visible,
+		tab,
+		model.foreground,
+		sheetOpen,
+		model.notificationPrompt,
+		visitKey,
+	]);
+	const consumeChoice = () => {
+		const choice = nextChoice.current;
+		nextChoice.current = null;
+		return choice && choice.key === visitKey && Date.now() < choice.until
+			? choice.flow
+			: undefined;
+	};
 	const continueActive =
 		visible &&
 		sheetOpen &&
@@ -495,16 +548,32 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 					? `보관 완료 · ${dateLabel(context.drawsAt)} 추첨 후 보관함에서 확인`
 					: "보관함에 저장했어요";
 			return (
-				<View
-					accessible
-					accessibilityRole="text"
-					accessibilityLabel={`${item.round}회 번호 ${item.numbers.join(", ")} · ${confirmation}`}
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={`${item.round}회 번호 ${item.numbers.join(", ")} · ${confirmation} · 보관함 열기`}
+					onPress={() => {
+						if (!model.foreground || !visibleRef.current) return;
+						if (
+							navigateToSavedRound(
+								navigation,
+								tab,
+								item.round,
+								visibleRef.current,
+							)
+						) {
+							if (sheetOpen) setPanel(null);
+							trackProduct("saved_confirmation_opened", source);
+						}
+					}}
 					style={s.savedConfirmation}
 				>
 					<Text style={[s.caption, { color: theme.positive }]}>
 						{`✓ ${confirmation}`}
 					</Text>
-				</View>
+					<Text style={[s.caption, { color: theme.blue, fontWeight: "600" }]}>
+						보관함 열기 ›
+					</Text>
+				</Pressable>
 			);
 		}
 		return (
@@ -541,7 +610,6 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			</ActionImpression>
 		);
 	};
-	const scroll = useRef<ScrollView>(null);
 	useEffect(() => {
 		if (!model.notice || !visible) return;
 		const timer = setTimeout(model.clearNotice, 5500);
@@ -607,6 +675,149 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			</Text>
 		</View>
 	);
+	const resultSummary =
+		summary && roundDraw ? (
+			<ImpressionArea
+				observationKey={
+					model.attendance?.engagementStudy ? "round-study" : "product"
+				}
+				key={`${resultFingerprint(roundDraw)}:${roundItems.map((item) => item.id).join(",")}`}
+				enabled={
+					visible &&
+					model.foreground &&
+					model.savedReady &&
+					!sheetOpen &&
+					!savedTarget?.round
+				}
+				areaThreshold={0.5}
+				timeThreshold={1000}
+				onImpressionStart={() => {
+					if (
+						!visibleRef.current ||
+						!model.foreground ||
+						!model.savedReady ||
+						sheetOpen ||
+						savedTarget?.round ||
+						!roundDraw
+					)
+						return;
+					const measurementKey = `${model.user?.id}:${roundDraw.round}`;
+					if (
+						model.attendance?.engagementStudy &&
+						!measuredRounds.current.has(measurementKey)
+					) {
+						measuredRounds.current.add(measurementKey);
+						createJourneyFlow("saved").track(
+							"round_result_viewed",
+							String(roundDraw.round),
+						);
+					}
+					const fingerprint = resultFingerprint(roundDraw);
+					if (!viewedResults.current.has(fingerprint)) {
+						viewedResults.current.add(fingerprint);
+						trackProduct("saved_results_viewed");
+						setReviewOpportunity("results");
+					}
+					void model.markResultsViewed?.(roundDraw.round);
+				}}
+			>
+				<View style={{ gap: 6 }}>
+					<Text style={[s.body, text]}>
+						{savedRound}회 · 보관한 {summary.total}개 결과
+					</Text>
+					<Text style={[s.caption, muted]}>
+						{summary.rankCounts
+							.slice(1)
+							.map((count, i) =>
+								count ? `${i + 1}등 번호 일치 ${count}개` : "",
+							)
+							.filter(Boolean)
+							.join(" · ") || "3개 이상 일치하는 조합이 없어요."}
+					</Text>
+				</View>
+			</ImpressionArea>
+		) : null;
+	const showLinkedSummary =
+		model.savedReady && linkedRound === savedRound && !!resultSummary;
+	const resultSource = tab === "live" ? "live" : "generator";
+	const resultKey = returnRound
+		? resultFingerprint(model.results[returnRound])
+		: null;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Corrections and new saves get fresh observations.
+	const resultFlow = useMemo(
+		() =>
+			resultKey && model.adConfig?.followUpMetrics
+				? createJourneyFlow("saved")
+				: null,
+		[
+			resultKey,
+			resultSource,
+			returnCount,
+			model.user?.id,
+			model.adConfig?.followUpMetrics,
+		],
+	);
+	const resultActive =
+		visible &&
+		model.foreground &&
+		model.savedReady &&
+		!sheetOpen &&
+		!model.notificationPrompt;
+	const resultPrompt =
+		returnRound && model.savedReady ? (
+			<ImpressionArea
+				enabled={!!resultFlow && resultActive}
+				bottomInset={tabBarHeight + insets.bottom}
+				observationKey={resultKey ?? ""}
+				areaThreshold={0.5}
+				timeThreshold={1000}
+				onImpressionStart={() => {
+					if (resultActive)
+						resultFlow?.track("results_prompt_viewed", resultSource);
+				}}
+			>
+				<View
+					style={{
+						gap: 10,
+						marginBottom: 18,
+						padding: 16,
+						borderRadius: 16,
+						backgroundColor: theme.surface,
+					}}
+				>
+					<Text style={[s.eyebrow, { color: theme.blue }]}>
+						{returnRound}회 · 새 결과
+						{unreadRounds.length > 1
+							? ` 외 ${unreadRounds.length - 1}개 회차`
+							: ""}
+					</Text>
+					<Text style={[s.body, text]}>
+						보관한 {returnCount}개 조합의 결과가 나왔어요.
+					</Text>
+					<Button
+						display="full"
+						size="medium"
+						onPress={() => {
+							if (!resultActive || !visibleRef.current) return;
+							if (
+								navigateToSavedRound(
+									navigation,
+									tab,
+									returnRound,
+									visibleRef.current,
+								)
+							) {
+								resultFlow?.track("results_prompt_viewed", resultSource);
+								resultFlow?.track("results_prompt_clicked", resultSource);
+								trackProduct("results_return_opened", resultSource);
+							}
+						}}
+					>
+						보관한 번호 결과 보기
+					</Button>
+				</View>
+			</ImpressionArea>
+		) : null;
 	const openSettings = () => setPanel("settings");
 	const generateDraft = async () => {
 		if (draftError) return;
@@ -659,6 +870,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 				) : null}
 				{tab === "live" ? (
 					<LiveFeed
+						resultPrompt={resultPrompt}
 						bottomInset={tabBarHeight + insets.bottom}
 						feed={model.feed}
 						history={model.history}
@@ -699,36 +911,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 									<View style={[s.section, s.firstSection]}>
 										{actionMessage("make")}
 										{actionMessage("saved")}
-										{returnRound ? (
-											<View style={{ gap: 8, marginBottom: 16 }}>
-												<Text style={[s.caption, muted]}>
-													{returnRound}회 · 새 결과
-												</Text>
-												<Text style={[s.body, text]}>
-													보관한 {returnCount}개 조합의 결과가 나왔어요.
-												</Text>
-												<Button
-													size="medium"
-													style="weak"
-													onPress={() => {
-														if (
-															navigateToSavedRound(
-																navigation,
-																tab,
-																returnRound,
-																visible,
-															)
-														)
-															trackProduct(
-																"results_return_opened",
-																"generator",
-															);
-													}}
-												>
-													보관한 번호 결과 보기
-												</Button>
-											</View>
-										) : null}
+										{resultPrompt}
 										<View style={s.row}>
 											<Text style={[s.eyebrow, { color: theme.blue }]}>
 												{model.context
@@ -799,7 +982,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												visible &&
 												!sheetOpen &&
 												model.foreground &&
-												model.generationReady
+												model.generationReady &&
+												!pendingAd
 											}
 											impressionKey={`${model.attendance?.day}:generator`}
 											event="generation_cta_viewed"
@@ -830,7 +1014,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											>
 												{(trackClick) => (
 													<AdCtaImpression
-														enabled={model.generationAdRequired}
+														enabled={model.generationAdRequired && !pendingAd}
 														policy={adPolicyLabel(
 															model.adConfig?.generationAdPolicy,
 														)}
@@ -859,6 +1043,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 																			model.generationAdRequired,
 																			adFlow,
 																			() => visibleRef.current,
+																			false,
+																			consumeChoice(),
 																		),
 																	);
 																}}
@@ -882,6 +1068,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 																	</span>
 																) : !model.generationReady ? (
 																	"연결 확인 필요"
+																) : pendingAd ? (
+																	"이전 광고 처리 중"
 																) : model.generationAdRequired ? (
 																	"광고 보고 계속 만들기"
 																) : copyArm === "six_numbers" ? (
@@ -895,7 +1083,14 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												)}
 											</ActionImpression>
 										</JourneyImpression>
-										{model.generationAdRequired &&
+										{pendingAd ? (
+											<GenerationAdWaitNotice
+												wait={pendingAd}
+												onCheck={() => void model.checkPendingGeneration()}
+											/>
+										) : null}
+										{!pendingAd &&
+										model.generationAdRequired &&
 										generationTicket.showTicket ? (
 											<View style={{ marginTop: 10 }}>
 												<Button
@@ -915,6 +1110,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 															undefined,
 															() => visibleRef.current,
 															true,
+															consumeChoice(),
 														)
 													}
 												>
@@ -954,7 +1150,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												onPress={() => setPanel("attendance")}
 											/>
 										) : null}
-										{model.generationAdRequired ? (
+										{model.generationAdRequired && !pendingAd ? (
 											<Text style={[s.caption, muted, { marginTop: 8 }]}>
 												{generationTicket.showTicket
 													? "광고 한 번을 보거나 스킵권 1장을 사용하면 다시 여러 번 번호를 만들 수 있어요."
@@ -1168,6 +1364,18 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											style={s.settings}
 										/>,
 									)}
+									{showLinkedSummary ? (
+										<View
+											style={{
+												marginVertical: 12,
+												padding: 16,
+												backgroundColor: theme.surface,
+												borderRadius: 16,
+											}}
+										>
+											{resultSummary}
+										</View>
+									) : null}
 									{model.attendance?.notificationTemplateCode ? (
 										<View style={[s.row, { paddingVertical: 16 }]}>
 											<View style={{ flex: 1, paddingRight: 12 }}>
@@ -1248,71 +1456,10 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 													</Button>
 												))}
 											</ScrollView>
-											{summary && roundDraw ? (
-												<ImpressionArea
-													observationKey={
-														model.attendance?.engagementStudy
-															? "round-study"
-															: "product"
-													}
-													key={`${resultFingerprint(roundDraw)}:${roundItems.map((item) => item.id).join(",")}`}
-													enabled={
-														visible &&
-														model.foreground &&
-														model.savedReady &&
-														!sheetOpen &&
-														!savedTarget?.round
-													}
-													areaThreshold={0.5}
-													timeThreshold={1000}
-													onImpressionStart={() => {
-														if (
-															!visibleRef.current ||
-															!model.foreground ||
-															!model.savedReady ||
-															sheetOpen ||
-															savedTarget?.round ||
-															!roundDraw
-														)
-															return;
-														const measurementKey = `${model.user?.id}:${roundDraw.round}`;
-														if (
-															model.attendance?.engagementStudy &&
-															!measuredRounds.current.has(measurementKey)
-														) {
-															measuredRounds.current.add(measurementKey);
-															createJourneyFlow("saved").track(
-																"round_result_viewed",
-																String(roundDraw.round),
-															);
-														}
-														const fingerprint = resultFingerprint(roundDraw);
-														if (!viewedResults.current.has(fingerprint)) {
-															viewedResults.current.add(fingerprint);
-															trackProduct("saved_results_viewed");
-															setReviewOpportunity("results");
-														}
-														void model.markResultsViewed?.(roundDraw.round);
-													}}
-												>
-													<View style={{ gap: 6 }}>
-														<Text style={[s.body, text]}>
-															{savedRound}회 · 보관한 {summary.total}개 결과
-														</Text>
-														<Text style={[s.caption, muted]}>
-															{summary.rankCounts
-																.slice(1)
-																.map((count, i) =>
-																	count
-																		? `${i + 1}등 번호 일치 ${count}개`
-																		: "",
-																)
-																.filter(Boolean)
-																.join(" · ") ||
-																"3개 이상 일치하는 조합이 없어요."}
-														</Text>
-													</View>
-												</ImpressionArea>
+											{resultSummary ? (
+												showLinkedSummary ? null : (
+													resultSummary
+												)
 											) : savedRound ? (
 												<Text style={[s.caption, muted]}>
 													{savedRound}회 · {roundItems.length}개 보관 ·{" "}
@@ -1874,7 +2021,11 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												scope={actionTelemetry}
 												action="generation_cta"
 												source="attendance"
-												impressionKey={`${model.current.id}:${chooseOnGenerator ? "return" : "next"}`}
+												impressionKey={`${model.current.id}:${attendanceSource}`}
+												timeThreshold={1000}
+												onExposure={() =>
+													followUpFlow?.track("after_attendance_viewed")
+												}
 												active={continueActive}
 											>
 												{(trackClick) => (
@@ -1886,19 +2037,40 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 															if (!continueActive || !visibleRef.current)
 																return;
 															trackClick();
+															followUpFlow?.track("after_attendance_clicked");
+															nextChoice.current =
+																chooseOnGenerator &&
+																followUpFlow &&
+																tab === "make"
+																	? {
+																			key: visitKey,
+																			until: Date.now() + 60000,
+																			flow: followUpFlow,
+																		}
+																	: null;
 															returnToGenerator();
-															if (!chooseOnGenerator)
+															if (!chooseOnGenerator) {
+																const requested = hasOptions
+																	? options
+																	: EMPTY_OPTIONS;
 																void model.generate(
-																	hasOptions ? options : EMPTY_OPTIONS,
+																	requested,
+																	false,
+																	undefined,
+																	undefined,
+																	false,
+																	followUpFlow,
 																);
+															}
 														}}
 													>
-														{chooseOnGenerator
-															? model.generationAdRequired &&
-																generationTicket.showTicket
+														{attendanceSource === "attendance_free"
+															? "한 조합 더 만들기"
+															: attendanceSource === "attendance_choice"
 																? "광고 또는 스킵권 선택하러 가기"
-																: "번호 만들기로 돌아가기"
-															: "한 조합 더 만들기"}
+																: pendingAd
+																	? "이전 광고 상태 확인하러 가기"
+																	: "번호 만들기로 돌아가기"}
 													</Button>
 												)}
 											</ActionImpression>
@@ -2077,7 +2249,8 @@ const s = StyleSheet.create({
 	headingTitle: { flex: 1 },
 	firstSection: { paddingTop: 16 },
 	savedConfirmation: {
-		minHeight: 36,
+		minHeight: 52,
+		gap: 4,
 		alignItems: "center",
 		justifyContent: "center",
 	},

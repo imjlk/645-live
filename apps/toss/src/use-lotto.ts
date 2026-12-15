@@ -63,6 +63,7 @@ import {
 	dailyGenerationAdRequired,
 	requiresAttendanceForGeneration,
 } from "./generation-ad-experiment";
+import { createGenerationAdWait } from "./generation-ad-wait";
 import { createGenerationCooldown } from "./generation-cooldown";
 import { createGenerationRequest } from "./generation-request";
 import { createJourneyFlow, journeyErrorCode } from "./journey-telemetry";
@@ -86,6 +87,7 @@ const NO_AD_SKIPS: AdSkipControllerSnapshot = {
 	ready: false,
 };
 const noSubscription = () => () => {};
+class PendingGenerationError extends Error {}
 const message = (value: unknown) =>
 	value instanceof Error
 		? value.message
@@ -191,6 +193,17 @@ export function useLotto() {
 	const [results, setResults] = useState<Record<number, Draw>>({});
 	const [resultsLoading, setResultsLoading] = useState(false);
 	const [rawAdConfig, setAdConfig] = useState<AdConfig | null>(null);
+	// A late status response from a previous principal must not block a new one.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Each principal owns a new timer and in-flight read.
+	const adWait = useMemo(
+		() => createGenerationAdWait(api.pendingGenerationDelay),
+		[api, user?.id],
+	);
+	const pendingGeneration = useSyncExternalStore(
+		adWait.subscribe,
+		adWait.getSnapshot,
+	);
+	useEffect(() => () => adWait.dispose(), [adWait]);
 	const [attendance, setAttendance] = useState<Attendance | null>(null);
 	const adSkips = useMemo(() => (user ? api.adSkips(user) : null), [api, user]);
 	const adSkipState = useSyncExternalStore(
@@ -211,6 +224,15 @@ export function useLotto() {
 			AppState.currentState !== "inactive",
 	);
 	const adFree = useAdFree(api, user?.id, rawAdConfig?.adFreeSku, foreground);
+	const firstConfig = useRef<typeof adWait | null>(null);
+	useEffect(() => {
+		if (!rawAdConfig || !user || firstConfig.current === adWait) return;
+		firstConfig.current = adWait;
+		adWait.seed(rawAdConfig.pendingGenerationAdMs);
+	}, [adWait, user, rawAdConfig]);
+	useEffect(() => {
+		if (foreground) void adWait.check();
+	}, [foreground, adWait]);
 	const checkingPurchase = adFree.enabled && !adFree.checked;
 	const suppressAds = adFree.owned || checkingPurchase;
 	const adConfig = useMemo(
@@ -253,6 +275,7 @@ export function useLotto() {
 			return true;
 		} catch (e) {
 			if (name.startsWith("generate")) trackProduct("generation_failed");
+			if (e instanceof PendingGenerationError) return false;
 			if (active.current)
 				setActionError({ area: actionArea(name), message: message(e) });
 			return false;
@@ -477,6 +500,12 @@ export function useLotto() {
 		if (!opportunityKey) throw new Error("잠시 후 다시 시도해 주세요.");
 		const outcome = await adSkips.redeem({ placement, opportunityKey });
 		if (outcome.status === "unknown") throw new Error(AD_SKIP_UNKNOWN);
+		if (
+			outcome.status === "rejected" &&
+			placement === "generation_continue" &&
+			outcome.code === "AD_IN_PROGRESS"
+		)
+			throw new PendingGenerationError();
 		if (outcome.status === "rejected")
 			throw new Error(adSkipRejection(outcome.code, outcome.error));
 		await applyAdSkip(outcome.receipt);
@@ -1021,6 +1050,8 @@ export function useLotto() {
 		adFree,
 		adConfig,
 		generationCooling,
+		pendingGeneration,
+		checkPendingGeneration: () => adWait.check(),
 		generationAdRequired:
 			adConfig?.generationAdPolicy?.counter === "device"
 				? generationAds.ready &&
@@ -1093,10 +1124,12 @@ export function useLotto() {
 			canShow?: () => boolean,
 			// A ticket chosen first never calls the ad SDK or preloads an ad.
 			useTicket = false,
+			attendanceFlow?: AdFlow,
 		) => {
 			if (
 				!generationReady ||
 				actionLock.current ||
+				((watchAd || useTicket) && adWait.blocked()) ||
 				generationCooldown.blocked()
 			)
 				return false;
@@ -1116,7 +1149,7 @@ export function useLotto() {
 							policy: adPolicyLabel(adConfig?.generationAdPolicy),
 						}))
 					: undefined;
-			const journey = createJourneyFlow("generator");
+			const journey = attendanceFlow ?? createJourneyFlow("generator");
 			let route = adFree.owned
 				? "ad_free"
 				: useTicket
@@ -1171,6 +1204,14 @@ export function useLotto() {
 					);
 					journey.track("journey_generation_finished", route);
 				} catch (error) {
+					if (
+						error instanceof PendingGenerationError ||
+						apiErrorCode(error) === "AD_IN_PROGRESS"
+					) {
+						journey.track("journey_generation_failed", "ad_in_progress");
+						void adWait.check(true);
+						throw new PendingGenerationError();
+					}
 					journey.track("journey_generation_failed", journeyErrorCode(error));
 					throw error;
 				}
