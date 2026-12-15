@@ -1,5 +1,12 @@
 # @645/toss
 
+## 2.3.8 — 2026-12-15
+
+### Patch changes
+
+- [bf1c3ff](https://github.com/imjlk/645-live/commit/bf1c3ffe2e1ab0be834780ba834ddffeff8a1231) 이전 광고가 처리 중이면 남은 시간을 확인할 수 있어요. 보관한 회차와 새 추첨 결과를 더 쉽게 찾고, 출석 후 다음 번호를 만드는 흐름을 개선했어요.
+- [eb26fd0](https://github.com/imjlk/645-live/commit/eb26fd0832d436ca20dc7e74b7a47f45e3e27de1) 앱인토스 웹뷰 SDK를 3.13.0으로 업데이트하고 결제 오류 처리에 사용하는 연동 키트를 갱신했어요.
+
 ## 2.3.7 — 2026-12-14
 
 ### Patch changes
