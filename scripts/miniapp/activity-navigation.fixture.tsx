@@ -635,6 +635,15 @@ await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
 });
 expect(renderedText()).toContain("추첨 결과를 기다리고 있어요.");
+Object.assign(model.context, {
+	drawsAt: Date.UTC(2026, 9, 3, 11, 35),
+	serverTime: Date.UTC(2026, 9, 3, 10),
+});
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+expect(renderedText()).toContain("10월 3일 20:35 추첨 후");
+expect(renderedText()).not.toContain("1243회 새 결과 보기");
 savedTarget = { round: 1241, entry: "notification" };
 await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
@@ -674,6 +683,29 @@ expect(model.saved.find((i) => i.round === 1242)?.viewedResult).toBe(
 	resultFingerprint(olderDraw),
 );
 expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBeUndefined();
+// An explicit tap changes the summary. Only visibility marks it read.
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+const nextResult = root.root
+	.findAllByType("button")
+	.find((n) => n.props.children === "1243회 새 결과 보기");
+expect(nextResult).toBeDefined();
+await act(async () => {
+	nextResult?.props.onPress();
+});
+expect(renderedText()).toContain("1243회 · 보관한 1개 결과");
+expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBeUndefined();
+await act(async () => {
+	root.root.findByType("impression").props.onImpressionStart();
+});
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBe(
+	resultFingerprint(draw),
+);
+expect(renderedText()).not.toContain("새 결과 보기");
 await act(async () => {
 	root.unmount();
 });

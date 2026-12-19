@@ -55,7 +55,7 @@ import {
 } from "./navigation";
 import { PrivacyNotice } from "./PrivacyNotice";
 import { ReportHistory } from "./ReportHistory";
-import { unreadSavedRounds } from "./result-return";
+import { savedDrawGuide, unreadSavedRounds } from "./result-return";
 import { requestAppReview } from "./review-bridge";
 import { REVIEW_SAVED_MILESTONE, type ReviewSource } from "./review-request";
 import { SavedCombinationComparison } from "./SavedCombinationComparison";
@@ -251,6 +251,10 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		savedRound = undefined;
 	const roundItems = model.saved.filter((item) => item.round === savedRound);
 	const roundDraw = savedRound ? model.results[savedRound] : undefined;
+	const waitingGuide = roundDraw
+		? null
+		: savedDrawGuide(savedRound, model.context);
+	const nextUnread = unreadRounds.find((round) => round !== savedRound);
 	const summary = roundDraw ? savedSummary(roundItems, roundDraw) : null;
 	const savedPages = Math.max(1, Math.ceil(roundItems.length / 20));
 	const viewedResults = useRef(new Set<string>());
@@ -687,6 +691,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 					model.foreground &&
 					model.savedReady &&
 					!sheetOpen &&
+					!model.notificationPrompt &&
 					!savedTarget?.round
 				}
 				areaThreshold={0.5}
@@ -697,6 +702,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 						!model.foreground ||
 						!model.savedReady ||
 						sheetOpen ||
+						model.notificationPrompt ||
 						savedTarget?.round ||
 						!roundDraw
 					)
@@ -1353,7 +1359,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 									</Text>
 									{headline(
 										"보관함",
-										`${model.saved.length.toLocaleString()} / ${SAVED_LIMIT.toLocaleString()}개 보관 · 추첨 후 결과를 확인하세요.`,
+										`${model.saved.length.toLocaleString()} / ${SAVED_LIMIT.toLocaleString()}개 보관${model.savedReady && unreadRounds.length ? ` · 새 결과 ${unreadRounds.length}개 회차` : ""}`,
 										<IconButton
 											name="icon-setting-mono"
 											label="설정"
@@ -1374,6 +1380,24 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											}}
 										>
 											{resultSummary}
+										</View>
+									) : null}
+									{model.savedReady && nextUnread && !savedTarget?.round ? (
+										<View style={{ marginVertical: 10 }}>
+											<Button
+												display="full"
+												size="medium"
+												style="weak"
+												disabled={!resultActive}
+												onPress={() => {
+													if (!visibleRef.current || !resultActive) return;
+													setSelectedRound(nextUnread);
+													setLinkedRound(nextUnread);
+													setSavedFilter("all");
+													setSavedPage(0);
+													scroll.current?.scrollTo({ y: 0, animated: false });
+												}}
+											>{`${nextUnread}회 새 결과 보기`}</Button>
 										</View>
 									) : null}
 									{model.attendance?.notificationTemplateCode ? (
@@ -1472,7 +1496,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 																: model.actionError?.source === "saved-results"
 																	? "결과를 불러오지 못했어요. 아래로 당겨 다시 확인해 주세요."
 																	: "아직 결과를 확인할 수 없어요. 아래로 당겨 다시 확인해 주세요."
-															: "추첨 결과를 기다리고 있어요."}
+															: (waitingGuide ??
+																"추첨 결과를 기다리고 있어요.")}
 												</Text>
 											) : (
 												<Text style={[s.body, muted]}>

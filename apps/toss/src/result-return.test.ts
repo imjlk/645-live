@@ -7,6 +7,7 @@ import {
 } from "@645/lotto-core";
 import {
 	missingResultWatches,
+	savedDrawGuide,
 	savedParams,
 	unreadSavedRounds,
 } from "./result-return";
@@ -91,4 +92,25 @@ test("watch repair respects the short window after sales close and skips known r
 	expect(missingResultWatches(saved, context, [], { 1243: draw })).toEqual([
 		1244,
 	]);
+});
+
+test("saved guide uses KST and the actual saved draw during the sales close window", () => {
+	const at = Date.UTC(2026, 8, 26, 11, 35);
+	const context = {
+		targetRound: 1244,
+		drawsAt: at + 7 * 86_400_000,
+		closesAt: at + 7 * 86_400_000 - 2100000,
+		serverTime: at - 1,
+		latestDraw: null,
+	};
+	expect(savedDrawGuide(1243, context)).toContain("9월 26일 20:35");
+	expect(savedDrawGuide(1244, context)).toContain("10월 3일 20:35");
+	expect(savedDrawGuide(1243, { ...context, serverTime: at })).toContain(
+		"결과가 등록되면",
+	);
+	expect(savedDrawGuide(1243, { ...context, latestDraw: draw })).toBeNull();
+	for (const round of [undefined, 1242, 1245])
+		expect(savedDrawGuide(round, context)).toBeNull();
+	expect(savedDrawGuide(1243, null)).toBeNull();
+	expect(savedDrawGuide(1244, { ...context, drawsAt: NaN })).toBeNull();
 });

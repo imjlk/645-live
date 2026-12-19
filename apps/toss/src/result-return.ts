@@ -62,3 +62,28 @@ export function missingResultWatches(
 	}
 	return [...pending].sort((a, b) => a - b);
 }
+
+/** Use the server's target draw, including the sales-close window before the previous draw. */
+export function savedDrawGuide(
+	round: number | undefined,
+	context: RoundContext | null,
+) {
+	if (!context || !round || round <= (context.latestDraw?.round ?? 0))
+		return null;
+	const offset = context.targetRound - round;
+	if (
+		(offset !== 0 && offset !== 1) ||
+		!Number.isFinite(context.serverTime) ||
+		!Number.isFinite(context.drawsAt)
+	)
+		return null;
+	const at = context.drawsAt - offset * 7 * 86_400_000;
+	if (context.serverTime >= at)
+		return "추첨 시간이 지났어요. 결과가 등록되면 여기서 확인할 수 있어요.";
+	const kst = new Date(at + 9 * 3600_000);
+	if (!Number.isFinite(kst.getTime())) return null;
+	const minutes = String(kst.getUTCMinutes()).padStart(2, "0");
+	const day = kst.getUTCDate();
+	const month = kst.getUTCMonth() + 1;
+	return `${month}월 ${day}일 ${kst.getUTCHours()}:${minutes} 추첨 후 보관함에서 결과를 확인하세요.`;
+}
