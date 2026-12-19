@@ -247,6 +247,17 @@ export function buildSitemapEntries() {
 		source: "src/routes/n/[index]/+page.svelte",
 	}));
 
+	const storeRegions = JSON.parse(
+		fs.readFileSync(path.join(WEB_ROOT, "src/lib/stores/regions.json"), "utf8"),
+	);
+	const regionalStoreEntries = ["all", ...Object.keys(storeRegions)].map(
+		(region) => ({
+			path: `/winning-stores/regions/${region}`,
+			changefreq: "weekly",
+			priority: "0.7",
+		}),
+	);
+
 	const statsNumberEntries = Array.from({ length: 45 }, (_, index) => ({
 		path: `/stats/numbers/${index + 1}`,
 		changefreq: "daily",
@@ -284,6 +295,7 @@ export function buildSitemapEntries() {
 		...staticEntries,
 		...liveNumberEntries,
 		...statsNumberEntries,
+		...regionalStoreEntries,
 		...statsRecentEntries,
 		...newsEntries,
 	];
