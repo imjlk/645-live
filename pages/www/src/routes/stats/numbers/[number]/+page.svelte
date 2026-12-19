@@ -3,11 +3,14 @@ import { JsonLd, MetaTags } from "svelte-meta-tags";
 import { resolve } from "$app/paths";
 import AdSlot from "$lib/components/ads/AdSlot.svelte";
 import { LottoBall, StatsPageHero } from "$lib/components/stats";
+import NumberActions from "$lib/generator/NumberActions.svelte";
+import { companions } from "$lib/generator/number-entry";
 import { getGenericOgImage } from "$lib/seo/index.js";
 import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 const selected = $derived(data.selectedNumber);
+const together = $derived(companions(selected, data.recentDraws));
 const colorDetail = $derived(
 	data.colorInfo[data.numberStats.color as keyof typeof data.colorInfo],
 );
@@ -74,6 +77,10 @@ const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
 		]}
 	/>
 
+	{#key selected}
+		<NumberActions number={selected} />
+	{/key}
+
 	<div class="number-controls">
 		<nav aria-label="이전 다음 번호">
 			{#if selected > 1}<a href={resolve("/stats/numbers/[number]", { number: String(selected - 1) })}>← {selected - 1}번</a>{/if}
@@ -110,6 +117,20 @@ const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
 		{:else}<p class="muted">최근 출현 기록을 불러오지 못했어요.</p>{/if}
 	</section>
 
+	{#if together.sample > 0}
+		<section aria-labelledby="together-title">
+			<div class="section-heading">
+				<h2 id="together-title">{selected}번과 자주 함께 나온 번호</h2>
+				<a href={resolve("/stats/pairs")}>전체 번호쌍 통계 →</a>
+			</div>
+			<p class="muted">위 기록에서 {selected}번이 본 번호로 나온 {together.sample}회 기준이에요. 보너스는 제외했어요.</p>
+			<ul class="companions">
+				{#each together.top as item (item.number)}
+					<li><LottoBall number={item.number} href={resolve("/stats/numbers/[number]", { number: String(item.number) })} />{item.count}회</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 	<div class="analysis-columns">
 		<section>
 			<div class="section-heading"><h2>기대값과의 차이</h2></div>
@@ -136,6 +157,8 @@ const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
 </div>
 
 <style>
+	.companions, .companions li { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+	.companions { margin-top:.75rem; gap:clamp(.8rem,4vw,2rem); font-size:.875rem; }
 	.breadcrumb { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.8125rem; color: color-mix(in oklab, var(--color-base-content) 68%, transparent); }
 	.number-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; justify-content: space-between; }
 	.number-controls nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }

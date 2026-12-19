@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { firstSaveForBatch, generatorEntry } from "./entry";
 
-test("only the three published generator entry points are attributed", () => {
+test("only published generator entry points are attributed", () => {
 	for (const origin of [
 		"home_result",
 		"history_result",
 		"news_article",
+		"stats_include",
+		"stats_exclude",
 	] as const) {
 		expect(generatorEntry(origin)).toBe(origin);
 	}
