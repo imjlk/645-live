@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount, tick } from "svelte";
-import { firstSaveForBatch, generatorEntry } from "$lib/generator/entry";
+import { afterNavigate } from "$app/navigation";
+import { generatorMeasurement } from "$lib/generator/measurement";
 import { useGenerator } from "$lib/generator/model.svelte";
 
 const generator = useGenerator();
@@ -31,21 +32,15 @@ const generatedLottoSets = $derived(generator.current.map((g) => g.numbers));
 let isLoading = $state(false);
 let coolingDown = $state(false);
 let cooldownTimer: ReturnType<typeof setTimeout>;
-let entry: ReturnType<typeof generatorEntry> = "other";
-let firstSave = firstSaveForBatch([]);
-onMount(() => {
-	entry = generatorEntry(
-		new URLSearchParams(window.location.search).get("from"),
-	);
-	trackEvent("generator_opened", { entry });
-	return () => clearTimeout(cooldownTimer);
-});
+const measurement = generatorMeasurement(trackEvent);
+afterNavigate(({ to }) =>
+	measurement.open(to?.url.searchParams.get("from") ?? null),
+);
+onMount(() => () => clearTimeout(cooldownTimer));
 
 function toggleResult(index: number) {
 	const result = generator.current[index];
-	if (result && generator.toggleSave(result) && firstSave(result.id)) {
-		trackEvent("generate_saved", { entry });
-	}
+	if (result && generator.toggleSave(result)) measurement.save(result.id);
 }
 let error = $state("");
 let copyMessage = $state("");
@@ -206,15 +201,17 @@ async function generateNumbers() {
 	cooldownTimer = setTimeout(() => {
 		coolingDown = false;
 	}, 1000);
-	if (generator.pending) {
-		trackEvent("generate_retry", { entry });
-		await generator.retry();
-		return;
-	}
-	trackEvent("generate_started", { entry });
+	const retry = generator.pending?.requestId;
+	const finish = measurement.begin(retry);
 	error = "";
 	copyMessage = "";
 	try {
+		if (retry) {
+			const outcome = await generator.publish();
+			finish(outcome, generator.current, generator.pending?.requestId);
+			if (outcome === "recovered") generatedConditions = "";
+			return;
+		}
 		const { included, available } = validateConditions();
 		isLoading = true;
 		await tick();
@@ -241,21 +238,16 @@ async function generateNumbers() {
 				await new Promise<void>((done) => setTimeout(done, 0));
 			}
 		}
-		if (!(await generator.publish(sets))) {
-			trackEvent("generate_unconfirmed", { entry });
-			return;
-		}
-		firstSave = firstSaveForBatch(generator.current);
-		generatedConditions = currentConditions;
-		trackEvent("generate_complete", {
-			entry,
-			count: sets.length,
+		const outcome = await generator.publish(sets);
+		finish(outcome, generator.current, generator.pending?.requestId, {
 			filter_count: filterCount,
 			included_count: includedNumbers.size,
 			excluded_count: excludedNumbers.size,
 		});
+		if (outcome === "created") generatedConditions = currentConditions;
+		if (outcome === "recovered") generatedConditions = "";
 	} catch (caught) {
-		trackEvent("generate_failed", { entry });
+		finish("failed", []);
 		error =
 			caught instanceof Error
 				? caught.message

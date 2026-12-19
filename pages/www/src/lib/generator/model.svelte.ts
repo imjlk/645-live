@@ -9,6 +9,7 @@ import {
 	IDENTITY_KEY,
 } from "./api";
 import { createLiveGenerations } from "./live.svelte";
+import type { PublishOutcome } from "./measurement";
 import {
 	CURRENT_KEY,
 	PENDING_KEY,
@@ -78,7 +79,7 @@ function createModel(initial: GenerationPreview) {
 	async function settlePending() {
 		const batch = parseBatch(localStorage.getItem(PENDING_KEY));
 		pending = batch;
-		if (!batch) return;
+		if (!batch) return false;
 		const clear = () => {
 			if (
 				parseBatch(localStorage.getItem(PENDING_KEY))?.requestId ===
@@ -94,6 +95,7 @@ function createModel(initial: GenerationPreview) {
 			current = result.generations;
 			notice = `${result.generations.length}게임을 만들고 실시간 현황에 반영했어요.`;
 			void live.refresh();
+			return true;
 		} catch (e) {
 			if (
 				e instanceof GenerationApiError &&
@@ -107,15 +109,13 @@ function createModel(initial: GenerationPreview) {
 			throw e;
 		}
 	}
-	async function retry() {
-		await locked(settlePending);
-	}
-	async function publish(games: number[][]) {
-		let created = false;
+	async function publish(games?: number[][]): Promise<PublishOutcome> {
+		let status: PublishOutcome = "skipped";
 		await locked(async () => {
+			status = "failed";
 			pending = parseBatch(localStorage.getItem(PENDING_KEY));
-			if (pending) {
-				await settlePending();
+			if (pending || !games) {
+				status = (await settlePending()) ? "recovered" : "skipped";
 				return;
 			}
 			await live.refresh();
@@ -129,10 +129,9 @@ function createModel(initial: GenerationPreview) {
 			};
 			store(PENDING_KEY, batch);
 			pending = batch;
-			await settlePending();
-			created = true;
+			status = (await settlePending()) ? "created" : "skipped";
 		});
-		return created;
+		return pending ? "pending" : status;
 	}
 	function toggleSave(g: Generation) {
 		if (!ready) return false;
@@ -228,7 +227,6 @@ function createModel(initial: GenerationPreview) {
 		},
 		start,
 		publish,
-		retry,
 		toggleSave,
 		withdraw,
 	};
