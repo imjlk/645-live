@@ -52,6 +52,18 @@ const filteredStores = $derived(
 	),
 );
 
+// Keep the existing ad placement between lists, away from search and QR controls.
+const storeGroups = $derived.by(() => {
+	const rows = filteredStores;
+	const groups = [];
+	for (let start = 0; start < rows.length; ) {
+		const end = Math.min(rows.length, start === 0 ? 10 : start + 20);
+		groups.push({ start, end, rows: rows.slice(start, end) });
+		start = end;
+	}
+	return groups;
+});
+
 async function selectRound(
 	round: number,
 	nextRegion: Region = region,
@@ -142,13 +154,19 @@ const ogImage = $derived(
 			</div>
 			{#if copied || search.trim()}<p class="copy-notice" role="status">{copied} {search.trim()?"검색어는 링크에 포함되지 않아요.":""}</p>{/if}
 			{#if filteredStores.length > 0}
-				<ol class="store-list">
-					{#each filteredStores as store, index (store.id)}
-						<li class="store-row"><span class="rank-label" class:first-rank={store.win_type === "1등"}>{store.win_type}</span><div class="store-details"><h3>{store.store_name}</h3><p>{store.address}</p></div><span class="selection-type">{store.selection_type || "방식 미제공"}</span></li>
-						{#if index === 9 && filteredStores.length > 10}<li class="store-ad"><AdSlot placement="stores-inline" format="horizontal" /></li>{/if}
-					{/each}
-				</ol>
-				{#if filteredStores.length <= 10}<AdSlot placement="stores-inline" format="horizontal" />{/if}
+				{#each storeGroups as group (group.start)}
+					<div class="store-block">
+						{#if group.start > 0}
+							<p class="store-range">{data.initialRound}회 판매점 <span>{group.start + 1}–{group.end} / {filteredStores.length}건</span></p>
+						{/if}
+						<ol class="store-list" start={group.start + 1}>
+							{#each group.rows as store (store.id)}
+								<li class="store-row"><span class="rank-label" class:first-rank={store.win_type === "1등"}>{store.win_type}</span><div class="store-details"><h3>{store.store_name}</h3><p>{store.address}</p></div><span class="selection-type">{store.selection_type || "방식 미제공"}</span></li>
+							{/each}
+						</ol>
+					</div>
+					{#if group.start === 0}<AdSlot placement="stores-inline" format="horizontal" />{/if}
+				{/each}
 			{:else}
 				<div class="empty-state"><h3>{data.initialStores.length ? "조건에 맞는 판매점이 없어요" : "아직 판매점 정보가 등록되지 않았어요"}</h3><p>{data.initialStores.length ? "등수나 지역을 바꾸거나 검색어를 지워보세요." : "다른 회차를 선택해 당첨 판매점을 확인할 수 있습니다."}</p>{#if data.initialStores.length}<button class="btn btn-outline" onclick={() => { filter("all","all"); search = ""; }}>검색 조건 초기화</button>{/if}</div>
 			{/if}
@@ -161,7 +179,7 @@ const ogImage = $derived(
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
 .page-header > div { min-width: 0; flex: 1 1 20rem; }
 .stores-page .btn { min-height: 2.75rem; }
-.store-actions, .store-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem .8rem; padding-top:.8rem; }
+.store-actions, .store-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem .8rem; padding-top:.8rem; }
 .ranks { display:flex; gap:.25rem; }
 .ranks button { min-height:44px; min-width:44px; padding:0 .55rem; border-radius:.6rem; color:var(--text-muted); font-size:.875rem; font-weight:650; cursor:pointer; }
 .ranks [aria-pressed="true"] { color:var(--color-primary); background:color-mix(in oklab,var(--color-primary) 12%, transparent); }
@@ -181,9 +199,10 @@ const ogImage = $derived(
 .rank-label { display: inline-grid; place-items: center; min-height: 1.65rem; background: var(--color-base-200); border-radius: .4rem; font-size: .75rem; font-weight: 700; }
 .first-rank { color: var(--color-primary); background: color-mix(in oklch, var(--color-primary) 10%, transparent); }
 .store-details h3 { font-size: .95rem; font-weight: 650; line-height: 1.55; overflow-wrap: anywhere; }
-.store-details p { margin-top: .35rem; font-size: .825rem; line-height: 1.6; color: color-mix(in oklch, var(--color-base-content) 65%, transparent); word-break: keep-all; overflow-wrap: anywhere; }
+.store-details p { margin-top: .35rem; font-size: .875rem; line-height: 1.65; color: color-mix(in oklch, var(--color-base-content) 65%, transparent); word-break: keep-all; overflow-wrap: anywhere; }
 .selection-type { font-size: .75rem; padding-top: .25rem; color: color-mix(in oklch, var(--color-base-content) 65%, transparent); }
-.store-ad { padding-block: .5rem; }
+.store-range { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem; margin-top:1.75rem; padding:.8rem 0; border-bottom:1px solid var(--color-base-300); font-size:.875rem; font-weight:650; }
+.store-range span { color:var(--text-muted); font-variant-numeric:tabular-nums; font-weight:500; }
 .empty-state { padding: 3rem 0; }
 .empty-state h3 { font-size: var(--section-title-size); font-weight: 650; }
 .empty-state p, .footnote { font-size: .825rem; color: color-mix(in oklch, var(--color-base-content) 65%, transparent); line-height: 1.7; }

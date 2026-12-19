@@ -21,6 +21,13 @@ const breadcrumbItems = [
 ];
 
 // 색깔별 CSS 클래스 매핑
+const colorName = new Map([
+	["yellow", "노랑"],
+	["blue", "파랑"],
+	["red", "빨강"],
+	["grey", "회색"],
+	["green", "초록"],
+]);
 const getColorClass = (color: string) => {
 	const colorMap: Record<string, string> = {
 		yellow: "stats-ball-yellow",
@@ -210,45 +217,20 @@ const pageDescription = $derived(
 				`
 			},
 			{
-				key: "color",
-				title: "색깔",
-				minWidth: "60px", 
-				render: (value, row) => `
-					<span class="badge badge-sm ${getColorClass(row.color)}">
-						${row.color}
-					</span>
-				`
-			},
-			{
-				key: "section",
-				title: "구간",
-				minWidth: "80px",
-				render: (value, row) => `
-					<div class="text-xs sm:text-sm">
-						${row.section}구간 
-						<span class="text-xs opacity-60">
-							(${(row.section - 1) * 10 + 1}-${Math.min(row.section * 10, 45)})
-						</span>
-					</div>
-				`
-			},
-			{
 				key: "draw_count",
 				title: "출현 횟수",
 				minWidth: "80px",
-				render: (value: any, row: any) => `
-					<div class="text-xs sm:text-sm font-medium">${row.draw_count}</div>
-					<div class="text-xs opacity-60">순위</div>
-				`
+				render: (value) => `${value}회`
 			},
 			{
 				key: "bonus_count", 
 				title: "보너스 횟수",
-				minWidth: "80px"
+				minWidth: "80px",
+				render: (value) => `${value}회`
 			},
 			{
 				key: "average_frequency",
-				title: "출현률",
+				title: "출현율",
 				minWidth: "70px",
 				render: (value) => `${value}%`
 			},
@@ -267,7 +249,30 @@ const pageDescription = $derived(
 				title: "마지막 출현",
 				minWidth: "90px",
 				render: (value) => value ? `${value}회차` : '-'
-			}
+			},
+			{
+				key: "color",
+				title: "색깔",
+				minWidth: "60px",
+				render: (value, row) => `
+					<span class="badge badge-sm ${getColorClass(row.color)}">
+						${colorName.get(row.color) ?? "기타"}
+					</span>
+				`
+			},
+			{
+				key: "section",
+				title: "구간",
+				minWidth: "80px",
+				render: (value, row) => `
+					<div class="text-xs sm:text-sm">
+						${row.section}구간
+						<span class="text-xs opacity-60">
+							(${(row.section - 1) * 10 + 1}-${Math.min(row.section * 10, 45)})
+						</span>
+					</div>
+				`
+			},
 		]}
 		data={data.numberStats.map((stat, index) => ({ ...stat, index }))}
 	/>
@@ -279,7 +284,7 @@ const pageDescription = $derived(
 			{
 				title: "통계 해석",
 				items: [
-					"<strong>출현률</strong>: 해당 번호가 전체 회차에서 출현한 비율",
+					"<strong>출현율</strong>: 해당 번호가 전체 회차에서 출현한 비율",
 					"<strong>편차</strong>: 기댓값 대비 실제 출현 횟수 차이", 
 					"<strong>양의 편차</strong>: 평균보다 많이 출현한 번호",
 					"<strong>음의 편차</strong>: 평균보다 적게 출현한 번호"
