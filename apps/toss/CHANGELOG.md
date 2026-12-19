@@ -1,5 +1,11 @@
 # @645/toss
 
+## 2.3.9 — 2026-12-19
+
+### Patch changes
+
+- [fcba3ea](https://github.com/imjlk/645-live/commit/fcba3ea20466b33b57af9fac5f311b5689604109) 보관함에서 추첨 예정 시간을 확인하고 아직 보지 않은 회차의 결과를 바로 열 수 있어요.
+
 ## 2.3.8 — 2026-12-15
 
 ### Patch changes
