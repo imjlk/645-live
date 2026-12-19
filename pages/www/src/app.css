@@ -227,8 +227,15 @@ details > summary {
 	animation-duration: 160ms;
 }
 @media (max-width: 767px) {
+	html {
+		scroll-padding-bottom: calc(
+			var(--mobile-nav-height) +
+			var(--page-bottom-inset, 0px) +
+			1rem
+		);
+	}
 	.app-shell {
-		padding-bottom: var(--mobile-nav-height);
+		padding-bottom: calc(var(--mobile-nav-height) + 1rem);
 	}
 	input,
 	select,
