@@ -3,6 +3,7 @@ import { onMount, tick } from "svelte";
 import { afterNavigate } from "$app/navigation";
 import { generatorMeasurement } from "$lib/generator/measurement";
 import { useGenerator } from "$lib/generator/model.svelte";
+import { numberEntry } from "$lib/generator/number-entry";
 
 const generator = useGenerator();
 
@@ -33,9 +34,28 @@ let isLoading = $state(false);
 let coolingDown = $state(false);
 let cooldownTimer: ReturnType<typeof setTimeout>;
 const measurement = generatorMeasurement(trackEvent);
-afterNavigate(({ to }) =>
-	measurement.open(to?.url.searchParams.get("from") ?? null),
-);
+let preset = $state<ReturnType<typeof numberEntry>>(null);
+let restored = false;
+afterNavigate(({ from, to, type }) => {
+	if (
+		!to ||
+		(from?.url.pathname === to.url.pathname &&
+			from.url.search === to.url.search)
+	)
+		return;
+	const params = to.url.searchParams;
+	const choice = numberEntry(params);
+	const source = params.get("from");
+	measurement.open(
+		choice?.source ?? (source?.startsWith("stats_") ? null : source),
+	);
+	if (choice && !restored && type !== "popstate") {
+		includedNumbers = new Set(choice.include ? [choice.number] : []);
+		excludedNumbers = new Set(choice.include ? [] : [choice.number]);
+		preset = choice;
+	}
+	restored = false;
+});
 onMount(() => () => clearTimeout(cooldownTimer));
 
 function toggleResult(index: number) {
@@ -273,11 +293,13 @@ function toggleNumber(type: "included" | "excluded", number: number) {
 			included.delete(number);
 		}
 	}
+	if (preset?.number === number) preset = null;
 	includedNumbers = included;
 	excludedNumbers = excluded;
 }
 
 function resetConditions() {
+	preset = null;
 	includedNumbers = new Set();
 	excludedNumbers = new Set();
 	sumRange.enabled = false;
@@ -303,6 +325,7 @@ async function copyResults() {
 
 export const snapshot = {
 	capture: () => ({
+		preset: $state.snapshot(preset),
 		numberOfSets,
 		included: [...includedNumbers],
 		excluded: [...excludedNumbers],
@@ -313,6 +336,7 @@ export const snapshot = {
 		generatedConditions,
 	}),
 	restore: (value: {
+		preset?: ReturnType<typeof numberEntry>;
 		numberOfSets: number;
 		included: number[];
 		excluded: number[];
@@ -322,6 +346,8 @@ export const snapshot = {
 		consecutiveCount: typeof consecutiveCount;
 		generatedConditions: string;
 	}) => {
+		restored = true;
+		preset = value.preset ?? null;
 		numberOfSets = value.numberOfSets;
 		includedNumbers = new Set(value.included);
 		excludedNumbers = new Set(value.excluded);
@@ -354,6 +380,13 @@ const ogImage = getGenericOgImage({
 	<div class="generator-workspace">
 		<section class="generation-area" aria-labelledby="generation-heading">
 			<h2 id="generation-heading" class="sr-only">게임 수 선택과 번호 생성</h2>
+			{#if preset}
+				<div class="number-preset">
+					<span>다음 생성에 <strong>{preset.number}번 {preset.include ? "포함" : "제외"}</strong></span>
+					<button class="btn btn-sm btn-ghost" disabled={isLoading || generator.busy}
+						onclick={() => { if (preset) toggleNumber(preset.include ? "included" : "excluded", preset.number); }}>조건 해제</button>
+				</div>
+			{/if}
 			<div class="generate-controls">
 				<label for="num-sets">게임 수<input type="number" id="num-sets" bind:value={numberOfSets} class="input" min="1" max="100" disabled={isLoading} /></label>
 				<button class="btn btn-primary generate-button" onclick={generateNumbers} disabled={isLoading || generator.busy || coolingDown || !generator.ready}>{#if isLoading || generator.busy}<span class="loading loading-spinner loading-sm"></span>생성 중…{:else}{generator.pending ? "생성 결과 다시 확인" : generatedLottoSets.length ? "다시 생성하기" : "번호 생성하기"}{/if}</button>
@@ -412,6 +445,9 @@ const ogImage = getGenericOgImage({
 .generate-controls label { display: flex; flex-direction: column; gap: .5rem; font-size: .8rem; font-weight: 600; }
 .generate-controls input { width: 6rem; }
 .generate-button { flex: 1; min-height: 3rem; }
+.number-preset { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.75rem; padding:.25rem .5rem .25rem .875rem; color:var(--color-base-content); background:var(--color-base-200); border-radius:.875rem; font-size:.9rem; }
+.number-preset strong { color:var(--color-primary); }
+.number-preset button { min-height:44px; }
 .conditions-summary { font-size: .8rem; margin-top: .75rem; color: color-mix(in oklch, var(--color-base-content) 65%, transparent); }
 .results-section { margin-top: 1.5rem; padding: 1.25rem 0; border-block: 1px solid var(--color-base-300); }
 .results-title, .conditions-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; min-height: 2.75rem; }
