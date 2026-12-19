@@ -3,8 +3,10 @@ import { resolve } from "$app/paths";
 import { trackEvent } from "$lib/utils/analytics";
 import { observeEntry } from "$lib/utils/observe-entry";
 import type { Entry } from "./entry";
+import { entryExposure } from "./measurement";
 
 let { entry }: { entry: Entry } = $props();
+const exposure = $derived(entryExposure(trackEvent, entry));
 </script>
 
 <div class="generator-entry">
@@ -12,8 +14,9 @@ let { entry }: { entry: Entry } = $props();
 	<a
 		class="btn btn-primary"
 		href={resolve(`/generator?from=${entry}`)}
-		{@attach (element) => observeEntry(element, () => trackEvent("generator_entry_viewed", { entry }))}
-		onclick={() => trackEvent("generator_entry_clicked", { entry })}
+		{@attach (element) => observeEntry(element, exposure.view)}
+		onclick={() => exposure.click()}
+		onauxclick={(event) => { if (event.button === 1) exposure.click(); }}
 	>
 		이번 주 번호 만들기 <span aria-hidden="true">→</span>
 	</a>
