@@ -254,7 +254,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const waitingGuide = roundDraw
 		? null
 		: savedDrawGuide(savedRound, model.context);
-	const nextUnread = unreadRounds.find((round) => round !== savedRound);
+	// A selected round can still be below the fold. Skip only the one already shown at the top.
+	const nextUnread = unreadRounds.find((round) => round !== linkedRound);
 	const summary = roundDraw ? savedSummary(roundItems, roundDraw) : null;
 	const savedPages = Math.max(1, Math.ceil(roundItems.length / 20));
 	const viewedResults = useRef(new Set<string>());

@@ -160,6 +160,7 @@ mock.module("../../apps/toss/src/TabShell", () => ({
 	useTabShell: () => ({ tabBarHeight: 60, presentOverlay, savedTarget }),
 }));
 const model = {
+	notificationPrompt: false,
 	adFree: { enabled: true, checked: true, owned: false, price: "11,990원" },
 	foreground: true,
 	adSkipBalance: null,
@@ -643,7 +644,11 @@ await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
 });
 expect(renderedText()).toContain("10월 3일 20:35 추첨 후");
-expect(renderedText()).not.toContain("1243회 새 결과 보기");
+expect(
+	root.root
+		.findAllByType("button")
+		.some((n) => n.props.children === "1243회 새 결과 보기"),
+).toBe(false);
 savedTarget = { round: 1241, entry: "notification" };
 await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
@@ -654,6 +659,39 @@ expect(renderedText()).toContain(
 expect(
 	productEvents.filter((e) => e === "notification_result_opened"),
 ).toHaveLength(1);
+await act(async () => {
+	root.unmount();
+});
+// Even one selected-but-unseen result below the fold should have a shortcut.
+raw = JSON.stringify([savedItem(7, 1243)]);
+model.saved = await savedStore.read();
+savedTarget = {};
+await act(async () => {
+	root = create(<LottoScreen tab="saved" />);
+});
+const unreadButtons = () =>
+	root.root
+		.findAllByType("button")
+		.filter((n) => String(n.props.children).endsWith("회 새 결과 보기"));
+expect(unreadButtons()).toHaveLength(1);
+await act(async () => {
+	root.root
+		.findAllByType("button")
+		.find((n) => n.props.children === "1243회 새 결과 보기")
+		?.props.onPress();
+});
+expect(unreadButtons()).toHaveLength(0);
+expect(renderedText()).toContain("1243회 · 보관한 1개 결과");
+model.notificationPrompt = true;
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+expect(root.root.findByType("impression").props.enabled).toBe(false);
+await act(async () => {
+	root.root.findByType("impression").props.onImpressionStart();
+});
+expect(model.saved[0].viewedResult).toBeUndefined();
+model.notificationPrompt = false;
 await act(async () => {
 	root.unmount();
 });
@@ -705,7 +743,7 @@ await act(async () => {
 expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBe(
 	resultFingerprint(draw),
 );
-expect(renderedText()).not.toContain("새 결과 보기");
+expect(unreadButtons()).toHaveLength(0);
 await act(async () => {
 	root.unmount();
 });
