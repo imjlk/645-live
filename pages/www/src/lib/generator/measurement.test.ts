@@ -46,7 +46,7 @@ test("the opener and each result retain the original entry across in-app navigat
 		"generate_saved",
 	]);
 	expect(r.events[3].fields).toEqual({ ...r.events[1].fields, count: 1 });
-	expect(r.events[4].fields).toEqual(r.events[1].fields);
+	expect(r.events[4].fields).toEqual({ ...r.events[1].fields, recovered: 0 });
 	expect(r.events[2].fields.entry).toBe("history_result");
 	expect(r.events[4].fields).not.toHaveProperty("id");
 });
@@ -67,7 +67,7 @@ test("lost response, retry, recovery and save share an attempt but never send a 
 		"generate_saved",
 	]);
 	expect(r.events[4].fields).toEqual(r.events[1].fields);
-	expect(r.events[6].fields).toEqual(r.events[1].fields);
+	expect(r.events[6].fields).toEqual({ ...r.events[1].fields, recovered: 1 });
 	expect(JSON.stringify(r.events)).not.toContain("secret");
 });
 test("unattributed recovery and failed or skipped actions do not inflate completions", () => {

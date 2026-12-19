@@ -72,7 +72,10 @@ export function generatorMeasurement(send: Send) {
 			if (status === "created" || status === "recovered") {
 				const firstSave = firstSaveForBatch(results);
 				saved = (id) => {
-					if (firstSave(id)) event("generate_saved");
+					if (firstSave(id))
+						event("generate_saved", {
+							recovered: status === "recovered" ? 1 : 0,
+						});
 				};
 				event(
 					status === "created" ? "generate_complete" : "generate_recovered",

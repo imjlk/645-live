@@ -76,10 +76,7 @@ function createModel(initial: GenerationPreview) {
 			busy = false;
 		}
 	}
-	async function settlePending() {
-		const batch = parseBatch(localStorage.getItem(PENDING_KEY));
-		pending = batch;
-		if (!batch) return false;
+	async function settlePending(batch: Batch) {
 		const clear = () => {
 			if (
 				parseBatch(localStorage.getItem(PENDING_KEY))?.requestId ===
@@ -95,7 +92,7 @@ function createModel(initial: GenerationPreview) {
 			current = result.generations;
 			notice = `${result.generations.length}게임을 만들고 실시간 현황에 반영했어요.`;
 			void live.refresh();
-			return true;
+			return result.generations;
 		} catch (e) {
 			if (
 				e instanceof GenerationApiError &&
@@ -109,29 +106,56 @@ function createModel(initial: GenerationPreview) {
 			throw e;
 		}
 	}
-	async function publish(games?: number[][]): Promise<PublishOutcome> {
-		let status: PublishOutcome = "skipped";
+	async function publish(input: number[][] | string) {
+		const outcome: {
+			status: PublishOutcome;
+			results: Generation[];
+			pendingRequest?: string;
+		} = { status: "skipped", results: [] };
 		await locked(async () => {
-			status = "failed";
-			pending = parseBatch(localStorage.getItem(PENDING_KEY));
-			if (pending || !games) {
-				status = (await settlePending()) ? "recovered" : "skipped";
+			outcome.status = "failed";
+			const retry = typeof input === "string";
+			if (!retry) await live.refresh();
+			if (!active) {
+				outcome.status = "skipped";
 				return;
 			}
-			await live.refresh();
-			if (!active) return;
-			if (!live.context)
-				throw new Error("생성할 회차를 확인하지 못했어요. 다시 연결해 주세요.");
-			const batch = {
-				requestId: crypto.randomUUID(),
-				round: live.context.targetRound,
-				games,
-			};
-			store(PENDING_KEY, batch);
-			pending = batch;
-			status = (await settlePending()) ? "created" : "skipped";
+			pending = parseBatch(localStorage.getItem(PENDING_KEY));
+			// A different tab may have changed the recovery record while waiting.
+			if (pending?.requestId !== (retry ? input : undefined)) {
+				outcome.status = "skipped";
+				notice =
+					"다른 탭에서 생성 상태가 바뀌었어요. 현재 결과를 확인해 주세요.";
+				return;
+			}
+			let batch = pending;
+			if (typeof input !== "string") {
+				if (!live.context)
+					throw new Error(
+						"생성할 회차를 확인하지 못했어요. 다시 연결해 주세요.",
+					);
+				batch = {
+					requestId: crypto.randomUUID(),
+					round: live.context.targetRound,
+					games: input,
+				};
+				store(PENDING_KEY, batch);
+				pending = batch;
+			}
+			if (!batch) return;
+			try {
+				outcome.results = await settlePending(batch);
+				outcome.status = retry ? "recovered" : "created";
+			} catch (e) {
+				pending = parseBatch(localStorage.getItem(PENDING_KEY));
+				if (batch.requestId === pending?.requestId) {
+					outcome.status = "pending";
+					outcome.pendingRequest = batch.requestId;
+				}
+				throw e;
+			}
 		});
-		return pending ? "pending" : status;
+		return outcome;
 	}
 	function toggleSave(g: Generation) {
 		if (!ready) return false;

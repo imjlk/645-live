@@ -26,7 +26,7 @@ main에 push하면 Cloudflare Git 연동이 자동 배포합니다. 대시보드
 GA4에서 이벤트 범위 맞춤 측정기준 `entry`를 등록하고, 배포일을 제외한 같은 요일 구성의 14일 단위로 비교합니다. `home_result`는 홈 당첨 결과, `history_result`는 회차 상세, `news_article`은 뉴스 본문 아래의 링크입니다. 번호 통계에서 포함과 제외를 누른 경우 각각 `stats_include`, `stats_exclude`를 사용합니다. `pick` 값은 생성 조건에만 사용합니다. 그 외 경로는 `other`입니다. 공유된 링크도 같은 값으로 기록될 수 있습니다.
 
 - `generator_entry_viewed`는 탭이 보이고 링크의 절반 이상이 1초간 보이면 한 번 기록합니다. 1초 전에 눌러도 클릭 직전 노출 한 번을 기록합니다. 키보드 및 가운데 버튼으로 연 경우도 `generator_entry_clicked`에 포함합니다.
-- `generator_opened` → `generate_started` → `generate_complete` → `generate_saved`를 같은 세션에서 순서대로 거친 사용자 비율을 봅니다. 완료는 새 생성 요청이 확인된 경우, 보관은 해당 화면에서 생성하거나 복구한 각 결과를 처음 저장한 경우입니다. 이벤트 건수에는 반복 생성과 여러 조합 보관이 포함됩니다.
+- `generator_opened` → `generate_started` → `generate_complete` → `generate_saved`는 같은 세션의 유입 흐름입니다. 새 생성의 보관 전환율은 내보낸 이벤트에서 `generate_complete`와 `generate_saved`의 `attempt_id`가 같은 건만 연결하고 보관 이벤트의 `recovered=1`은 제외합니다. 완료는 새 생성 요청이 확인된 경우, 보관은 해당 화면에서 생성하거나 복구한 각 결과를 처음 저장한 경우입니다. 이벤트 건수에는 반복 생성과 여러 조합 보관이 포함됩니다.
 - `generator_schema=web_v2`에서 `generate_unconfirmed`는 재확인 가능한 대기 건, `generate_failed`는 조건 오류 등으로 중단된 건, `generate_skipped`는 다른 탭에서 이미 처리하는 등 실행할 요청이 사라진 경우입니다. `generate_retry`는 재확인 시도이며 `generate_recovered`는 이전 요청이 확인된 경우입니다. 새 생성 건수에 복구를 합산하지 않습니다.
 - 같은 화면 안에서 시작부터 결과와 첫 보관까지 임의의 `attempt_id`로 연결합니다. 다시 불러온 대기 건에는 새 값을 쓰고 경로는 `other`로 둡니다. 이 값은 브라우저에 저장하지 않고 고유값이 많으므로 GA 보고서 차원으로 등록하지 않습니다. QA에서는 새 탭, 페이지 이동, 첫 생성, 중복 보관, 재시도를 각각 확인하고 분석 도구가 차단돼도 생성이 되는지 점검합니다.
 - 생성 완료율과 함께 AdSense 페이지 RPM, 세션당 조회수, 재방문을 확인합니다. 광고 차단이나 분석 거부로 이벤트가 빠질 수 있습니다. 이 경로만으로 개인별 광고수익이나 광고 클릭을 추정할 수 없습니다.
