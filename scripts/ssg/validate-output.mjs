@@ -43,6 +43,8 @@ for (const name of [
 	"stats.html",
 	"n/45.html",
 	"stats/numbers/45.html",
+	"winning-stores/regions/all.html",
+	"winning-stores/regions/seoul.html",
 ]) {
 	const contents = await readFile(new URL(name, root), "utf8");
 	if (!contents.includes("<h1") || !contents.includes('name="description"'))

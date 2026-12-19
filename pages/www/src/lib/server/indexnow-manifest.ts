@@ -5,6 +5,7 @@ import {
 } from "@645/shared/indexnow";
 import { SITE_ORIGIN } from "$lib/seo/index.js";
 import { getIndexNowScanSnapshot } from "$lib/server/scan-preview.js";
+import { regions } from "$lib/stores/regions";
 import { getLatestRoundInfo, statsClient } from "$lib/trailbase/stats.js";
 import { calculateDisplayRound } from "$lib/utils/lotto-api.js";
 import { getAllNewsPosts } from "./news.js";
@@ -109,7 +110,10 @@ async function buildDrawGroups(): Promise<IndexNowManifestGroup[]> {
 				round: latestStoreRound,
 				stores: latestStores,
 			}),
-			urls: absoluteUrls(["/winning-stores"]),
+			urls: absoluteUrls([
+				"/winning-stores",
+				...["all", ...regions].map((slug) => `/winning-stores/regions/${slug}`),
+			]),
 		},
 	];
 }
