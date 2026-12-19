@@ -1,6 +1,6 @@
 <script lang="ts">
 import { JsonLd, MetaTags } from "svelte-meta-tags";
-import { goto, replaceState } from "$app/navigation";
+import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
 import { page } from "$app/state";
 import AdSlot from "$lib/components/ads/AdSlot.svelte";
@@ -52,10 +52,19 @@ const filteredStores = $derived(
 	),
 );
 
-async function selectRound(round: number) {
+async function selectRound(
+	round: number,
+	nextRegion: Region = region,
+	nextRank: Rank = rank,
+	replace = false,
+) {
 	loading = true;
 	try {
-		await goto(resolve(storeUrl(round, region, rank)), { noScroll: true });
+		await goto(resolve(storeUrl(round, nextRegion, nextRank)), {
+			noScroll: true,
+			keepFocus: true,
+			replaceState: replace,
+		});
 		copied = "";
 	} finally {
 		loading = false;
@@ -64,11 +73,7 @@ async function selectRound(round: number) {
 
 function filter(nextRegion: string, nextRank: Rank) {
 	if (!isRegion(nextRegion) || loading) return;
-	replaceState(
-		resolve(storeUrl(data.initialRound, nextRegion, nextRank)),
-		page.state,
-	);
-	copied = "";
+	return selectRound(data.initialRound, nextRegion, nextRank, true);
 }
 async function copyLink() {
 	const link = absoluteUrl(storeUrl(data.initialRound, region, rank));

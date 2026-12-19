@@ -5,7 +5,7 @@ import {
 	storeFilters,
 	storeUrl,
 	summarize,
-} from "./regions";
+} from "../../pages/www/src/lib/stores/regions";
 
 test("areas normalize historic labels, online and unassigned sales", () => {
 	expect(regions.length).toBe(17);
