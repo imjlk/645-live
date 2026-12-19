@@ -160,6 +160,7 @@ mock.module("../../apps/toss/src/TabShell", () => ({
 	useTabShell: () => ({ tabBarHeight: 60, presentOverlay, savedTarget }),
 }));
 const model = {
+	notificationPrompt: false,
 	adFree: { enabled: true, checked: true, owned: false, price: "11,990원" },
 	foreground: true,
 	adSkipBalance: null,
@@ -635,6 +636,19 @@ await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
 });
 expect(renderedText()).toContain("추첨 결과를 기다리고 있어요.");
+Object.assign(model.context, {
+	drawsAt: Date.UTC(2026, 9, 3, 11, 35),
+	serverTime: Date.UTC(2026, 9, 3, 10),
+});
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+expect(renderedText()).toContain("10월 3일 20:35 추첨 후");
+expect(
+	root.root
+		.findAllByType("button")
+		.some((n) => n.props.children === "1243회 새 결과 보기"),
+).toBe(false);
 savedTarget = { round: 1241, entry: "notification" };
 await act(async () => {
 	root.update(<LottoScreen tab="saved" />);
@@ -645,6 +659,39 @@ expect(renderedText()).toContain(
 expect(
 	productEvents.filter((e) => e === "notification_result_opened"),
 ).toHaveLength(1);
+await act(async () => {
+	root.unmount();
+});
+// Even one selected-but-unseen result below the fold should have a shortcut.
+raw = JSON.stringify([savedItem(7, 1243)]);
+model.saved = await savedStore.read();
+savedTarget = {};
+await act(async () => {
+	root = create(<LottoScreen tab="saved" />);
+});
+const unreadButtons = () =>
+	root.root
+		.findAllByType("button")
+		.filter((n) => String(n.props.children).endsWith("회 새 결과 보기"));
+expect(unreadButtons()).toHaveLength(1);
+await act(async () => {
+	root.root
+		.findAllByType("button")
+		.find((n) => n.props.children === "1243회 새 결과 보기")
+		?.props.onPress();
+});
+expect(unreadButtons()).toHaveLength(0);
+expect(renderedText()).toContain("1243회 · 보관한 1개 결과");
+model.notificationPrompt = true;
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+expect(root.root.findByType("impression").props.enabled).toBe(false);
+await act(async () => {
+	root.root.findByType("impression").props.onImpressionStart();
+});
+expect(model.saved[0].viewedResult).toBeUndefined();
+model.notificationPrompt = false;
 await act(async () => {
 	root.unmount();
 });
@@ -674,6 +721,29 @@ expect(model.saved.find((i) => i.round === 1242)?.viewedResult).toBe(
 	resultFingerprint(olderDraw),
 );
 expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBeUndefined();
+// An explicit tap changes the summary. Only visibility marks it read.
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+const nextResult = root.root
+	.findAllByType("button")
+	.find((n) => n.props.children === "1243회 새 결과 보기");
+expect(nextResult).toBeDefined();
+await act(async () => {
+	nextResult?.props.onPress();
+});
+expect(renderedText()).toContain("1243회 · 보관한 1개 결과");
+expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBeUndefined();
+await act(async () => {
+	root.root.findByType("impression").props.onImpressionStart();
+});
+await act(async () => {
+	root.update(<LottoScreen tab="saved" />);
+});
+expect(model.saved.find((i) => i.round === 1243)?.viewedResult).toBe(
+	resultFingerprint(draw),
+);
+expect(unreadButtons()).toHaveLength(0);
 await act(async () => {
 	root.unmount();
 });
