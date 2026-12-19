@@ -207,9 +207,9 @@ async function generateNumbers() {
 	copyMessage = "";
 	try {
 		if (retry) {
-			const outcome = await generator.publish();
-			finish(outcome, generator.current, generator.pending?.requestId);
-			if (outcome === "recovered") generatedConditions = "";
+			const outcome = await generator.publish(retry);
+			finish(outcome.status, outcome.results, outcome.pendingRequest);
+			if (outcome.status === "recovered") generatedConditions = "";
 			return;
 		}
 		const { included, available } = validateConditions();
@@ -239,13 +239,13 @@ async function generateNumbers() {
 			}
 		}
 		const outcome = await generator.publish(sets);
-		finish(outcome, generator.current, generator.pending?.requestId, {
+		finish(outcome.status, outcome.results, outcome.pendingRequest, {
 			filter_count: filterCount,
 			included_count: includedNumbers.size,
 			excluded_count: excludedNumbers.size,
 		});
-		if (outcome === "created") generatedConditions = currentConditions;
-		if (outcome === "recovered") generatedConditions = "";
+		if (outcome.status === "created") generatedConditions = currentConditions;
+		if (outcome.status === "recovered") generatedConditions = "";
 	} catch (caught) {
 		finish("failed", []);
 		error =
