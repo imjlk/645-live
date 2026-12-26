@@ -62,6 +62,31 @@ test("weekly decision uses mature users, excludes late results from the 48h deno
 	expect(r.comparison?.netPerUserDifferenceKrw).toBeNull();
 	expect(r.comparison?.ci95[0]).toBeLessThan(0);
 });
+test("six-hour readback requires a full window and never counts as a mature 48-hour return", () => {
+	const r = report([
+		{ ...event("a", 0), resultPublishedAtMs: start + 162 * hour },
+		event("a", 168 * hour - 1, "result_revisited"),
+		{ ...event("b", 0), resultPublishedAtMs: start + 162 * hour + 1 },
+		event("b", 163 * hour, "result_revisited"),
+		{ ...event("c", 0), resultPublishedAtMs: start + 159 * hour },
+		event("c", 165 * hour, "result_revisited"),
+		event("d", 0),
+	]);
+	expect(r.arms[0].returnAfterDraw6h).toMatchObject({
+		full: 1,
+		returned: 1,
+		rate: 1,
+	});
+	expect(r.arms[1].returnAfterDraw6h).toMatchObject({
+		full: 1,
+		returned: 0,
+		rate: 0,
+		partial: 1,
+		unavailable: 1,
+	});
+	for (const arm of r.arms)
+		expect(arm.returnAfterDraw).toMatchObject({ full: 0, rate: null });
+});
 test("a higher conversion rate does not guarantee a better net contribution", () => {
 	const rows = [event("a", 0), event("b", 0), event("b", 1000, "first_saved")];
 	const through = start + 168 * hour;

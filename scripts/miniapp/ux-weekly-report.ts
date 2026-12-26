@@ -204,31 +204,41 @@ export function weeklyUxReport(
 			assigned.reduce((n, g) => n + (g.counts.get(key) ?? 0), 0);
 		const exposures = assigned.length;
 		const impressions = total("ad_impression") + total("banner_impression");
-		let full = 0,
-			partial = 0,
-			returned = 0,
-			shortest = Infinity;
-		for (const { start, results } of target) {
-			const published = start.resultPublishedAtMs;
-			if (published === undefined) continue;
-			if (!Number.isSafeInteger(published))
-				throw Error("Invalid publication timestamp");
-			if (published < start.timestampMs) continue;
-			const available = Math.max(0, through - published);
-			shortest = Math.min(shortest, available);
-			if (available < 48 * HOUR) {
-				partial++;
-				continue;
+		const returnAfterDraw = (hours: 6 | 48) => {
+			let full = 0,
+				partial = 0,
+				returned = 0,
+				shortest = Infinity;
+			for (const { start, results } of target) {
+				const published = start.resultPublishedAtMs;
+				if (published === undefined) continue;
+				if (!Number.isSafeInteger(published))
+					throw Error("Invalid publication timestamp");
+				if (published < start.timestampMs) continue;
+				const available = Math.max(0, through - published);
+				shortest = Math.min(shortest, available);
+				if (available < hours * HOUR) {
+					partial++;
+					continue;
+				}
+				full++;
+				const read = results.get("result_revisited");
+				if (
+					read !== undefined &&
+					read >= published - start.timestampMs &&
+					read < published - start.timestampMs + hours * HOUR
+				)
+					returned++;
 			}
-			full++;
-			const read = results.get("result_revisited");
-			if (
-				read !== undefined &&
-				read >= published - start.timestampMs &&
-				read < published - start.timestampMs + 48 * HOUR
-			)
-				returned++;
-		}
+			return {
+				full,
+				partial,
+				unavailable: target.length - full - partial,
+				minObservableHours: Number.isFinite(shortest) ? shortest / HOUR : null,
+				returned,
+				rate: ratio(returned, full),
+			};
+		};
 		const matured = (ms: number) =>
 			assigned.filter((g) => g.start.timestampMs + ms <= through);
 		const within = (source: string, ms: number) =>
@@ -285,14 +295,8 @@ export function weeklyUxReport(
 			bannerImpressions: total("banner_impression"),
 			adFailures: total("ad_failed"),
 			impressionsPerUser: ratio(impressions, exposures),
-			returnAfterDraw: {
-				full,
-				partial,
-				unavailable: target.length - full - partial,
-				minObservableHours: Number.isFinite(shortest) ? shortest / HOUR : null,
-				returned,
-				rate: ratio(returned, full),
-			},
+			returnAfterDraw: returnAfterDraw(48),
+			returnAfterDraw6h: returnAfterDraw(6),
 		};
 	});
 	const [a, b] = arms;
@@ -455,6 +459,18 @@ if (import.meta.main) {
 			lower_contribution: "기여액 하락",
 			inconclusive_or_lower: "상승 근거 부족",
 		};
+		const displayReturn = ({
+			rate,
+			partial,
+		}: {
+			rate: number | null;
+			partial: number;
+		}) =>
+			rate == null
+				? partial
+					? "관찰 부족"
+					: "–"
+				: `${(100 * rate).toFixed(1)}%`;
 		console.table(
 			reports.map((r) => ({
 				실험: r.test,
@@ -468,6 +484,11 @@ if (import.meta.main) {
 				"차이(%p)": r.comparison
 					? (100 * r.comparison.difference).toFixed(1)
 					: "–",
+				"6시간 재방문 A/B":
+					r.arms?.map((a) => displayReturn(a.returnAfterDraw6h)).join("/") ??
+					"–",
+				"48시간 재방문 A/B":
+					r.arms?.map((a) => displayReturn(a.returnAfterDraw)).join("/") ?? "–",
 				"주 행동": behavior[r.behavior] ?? "판정 불가",
 				"기여액 차이(원/인)":
 					r.comparison?.netPerUserDifferenceKrw?.toFixed(2) ?? "–",
