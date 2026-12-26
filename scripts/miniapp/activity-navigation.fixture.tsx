@@ -1248,6 +1248,29 @@ await act(async () => root.unmount());
 	expect(renderedText()).toContain("보관 완료");
 	expect(renderedText()).not.toContain("이번 주, 내 번호는?");
 	expect(agreed).toBe(0);
+	// A pending prompt for an older saved generation has only one host even
+	// when the current generation is unsaved and its actions are stacked.
+	await act(async () => {
+		Object.assign(model, {
+			current: { ...generated, id: 988 },
+			publishedGenerationId: 988,
+			generationAdRequired: true,
+		});
+		root.update(<LottoScreen tab="make" />);
+	});
+	expect(
+		root.root
+			.findAllByType("button")
+			.filter((n) => n.props.children === "알림 받기"),
+	).toHaveLength(1);
+	await act(async () => {
+		Object.assign(model, {
+			current: generated,
+			publishedGenerationId: 987,
+			generationAdRequired: false,
+		});
+		root.update(<LottoScreen tab="make" />);
+	});
 	expect(buttonByText("나중에")).toBeDefined();
 	await act(async () => {
 		buttonByText("나중에")?.props.onPress();

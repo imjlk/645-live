@@ -244,3 +244,39 @@ test("behavior changes guide triage without falsely declaring profit or promotin
 		warnings: ["stopped"],
 	});
 });
+
+test("version filters follow first exposure across patches and isolate unrelated diagnostics", () => {
+	const rows = [event("a", 0), event("b", 0)];
+	const patch = event("a", 1000, "first_saved");
+	patch.params.app_version = "patch";
+	const older = event("other", 10);
+	older.params.app_version = "older";
+	const duplicate = event("other", 30);
+	const invalid = event("other", 15000, "first_saved");
+	invalid.params.elapsed_ms = 1;
+	const orphan = event("orphan", 20, "first_saved");
+	orphan.params.app_version = "older";
+	const separate = event("elsewhere", 100);
+	separate.params.app_version = "older";
+	separate.params.ux_experiment = "short_report_split_v1";
+	const all = compareWeek(
+		[...rows, patch, duplicate, older, invalid, orphan, separate],
+		"test",
+		start + 168 * hour,
+	);
+	const first = all.find((x) => x.test === "first_save");
+	expect(first).toMatchObject({
+		duplicateExposures: 0,
+		invalidOutcomes: 0,
+		orphanOutcomes: 0,
+	});
+	expect(first?.arms?.[0].converted).toBe(1);
+	expect(all.find((x) => x.test === "short_report")?.warnings).toEqual([
+		"no_exposures",
+	]);
+	expect(
+		compareWeek([duplicate, older], "test", start + 168 * hour).every((r) =>
+			r.warnings.includes("no_exposures"),
+		),
+	).toBe(true);
+});

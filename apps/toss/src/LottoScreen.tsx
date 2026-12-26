@@ -1380,7 +1380,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 										{model.current && !firstSavePending && !pairedActions ? (
 											<View style={{ marginTop: 10 }}>
 												{saveButton(model.current)}
-												{inlinePrompt}
+												{!sheetOpen && currentSaved ? inlinePrompt : null}
 											</View>
 										) : null}
 										{saveFirstLayout ? attendanceAction : null}

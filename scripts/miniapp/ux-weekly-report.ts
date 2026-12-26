@@ -59,7 +59,9 @@ function interval(n: number, d: number, z: number) {
 		scale = 1 + (z * z) / d;
 	return [(center - radius) / scale, (center + radius) / scale];
 }
+class NoExposuresError extends Error {}
 type Group = {
+	exposures: number;
 	start: UxEventRow;
 	results: Map<string, number>;
 	counts: Map<string, number>;
@@ -107,8 +109,7 @@ export function weeklyUxReport(
 				(e.params.ux_experiment === activity &&
 					e.log_name === "lotto_ux_activity")),
 	);
-	let duplicateExposures = 0,
-		invalidOutcomes = 0,
+	let invalidOutcomes = 0,
 		orphanOutcomes = 0;
 	for (const row of sample) {
 		if (
@@ -131,10 +132,11 @@ export function weeklyUxReport(
 		const g = groups.get(row.visitor);
 		if (g && g.start.params.ux_arm !== row.params.ux_arm)
 			throw Error("Conflicting UX assignments");
-		if (g) duplicateExposures++;
+		if (g) g.exposures++;
 		if (!g || row.timestampMs < g.start.timestampMs)
 			groups.set(row.visitor, {
 				start: row,
+				exposures: g?.exposures ?? 1,
 				results: new Map(),
 				counts: new Map(),
 			});
@@ -149,9 +151,14 @@ export function weeklyUxReport(
 			continue;
 		const g = groups.get(row.visitor);
 		if (!g) {
-			if (row.log_name === "lotto_ux_outcome") orphanOutcomes++;
+			if (
+				row.log_name === "lotto_ux_outcome" &&
+				(version === "*" || row.params.app_version === version)
+			)
+				orphanOutcomes++;
 			continue;
 		}
+		if (version !== "*" && g.start.params.app_version !== version) continue;
 		const elapsed = row.timestampMs - g.start.timestampMs;
 		const key = row.params.source;
 		if (row.log_name === "lotto_ux_activity") {
@@ -177,7 +184,9 @@ export function weeklyUxReport(
 	const selected = [...groups.values()].filter(
 		(g) => version === "*" || g.start.params.app_version === version,
 	);
-	if (!selected.length) throw Error("No matching exposures within this week");
+	if (!selected.length)
+		throw new NoExposuresError("No matching exposures within this week");
+	const duplicateExposures = selected.reduce((n, g) => n + g.exposures - 1, 0);
 	const arms = (["control", "treatment"] as const).map((arm) => {
 		const assigned = selected.filter((g) => g.start.params.ux_arm === arm);
 		const target = assigned.filter(
@@ -387,23 +396,23 @@ export function compareWeek(
 		throw Error("Unmatched or duplicate settlement");
 	return UX_TESTS.map((key) => {
 		const matches = names.filter((n) => n.startsWith(`${key}_`));
-		if (!matches.length)
-			return {
-				test: key,
-				arms: null,
-				comparison: null,
-				behavior: "unavailable",
-				decision: "hold",
-				warnings: ["no_exposures"],
-			};
+		const empty = {
+			test: key,
+			arms: null,
+			comparison: null,
+			behavior: "unavailable",
+			decision: "hold",
+			warnings: ["no_exposures"],
+		};
+		if (!matches.length) return empty;
 		if (matches.length > 1) throw Error("Multiple revisions in a single week");
-		return weeklyUxReport(
-			rows,
-			version,
-			matches[0],
-			through,
-			settlements.find((x) => x.experiment === matches[0]),
-		);
+		const settlement = settlements.find((x) => x.experiment === matches[0]);
+		try {
+			return weeklyUxReport(rows, version, matches[0], through, settlement);
+		} catch (error) {
+			if (error instanceof NoExposuresError && !settlement) return empty;
+			throw error;
+		}
 	});
 }
 
