@@ -1,5 +1,11 @@
 # @645/toss
 
+## 2.4.0 — 2026-12-26
+
+### Minor changes
+
+- [834a6d0](https://github.com/imjlk/645-live/commit/834a6d0645d06cefdd9cccd0d11c92ce1e7a8acb) 번호 보관과 추첨 결과 확인을 간편하게 개선했어요.
+
 ## 2.3.9 — 2026-12-19
 
 ### Patch changes

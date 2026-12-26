@@ -46,7 +46,9 @@ test("initial configuration is dormant, rollout starts once, emergency stop and 
 	db.exec(weekControl("stop", 1, ["result_share"]));
 	expect(JSON.parse(read().active)).not.toContain("result_share");
 	expect(JSON.parse(read().stopped)).toEqual(["result_share"]);
-	db.exec("UPDATE ait_lotto_ux_week SET starts_at=starts_at-604800001");
+	db.exec(
+		"UPDATE ait_lotto_ux_week SET starts_at=CAST(unixepoch('subsec')*1000 AS INTEGER)-604800001",
+	);
 	db.exec(weekControl("finish", 1, ["result_share"]));
 	expect(read().shipped).toBe("[]");
 	db.exec(weekControl("finish", 1, ["first_save", "compact_home"]));
@@ -143,7 +145,10 @@ test("private week export supplies a local pseudonym, publication, deduplication
 	db.close();
 });
 
-test("the one-time Tuesday KST schedule never starts late, moves a previous start, or resets an emergency stop", () => {
+test("the original reservation is withdrawn only while pending and preserves earlier decisions", () => {
+	const hold = sql(
+		"traildepot/migrations/U1798309200__hold_first_ux_week_for_release.sql",
+	);
 	const schedule = sql(
 		"traildepot/migrations/U1798309100__schedule_first_ux_week.sql",
 	);
@@ -161,15 +166,53 @@ test("the one-time Tuesday KST schedule never starts late, moves a previous star
 	expect(read()).toBeNull();
 	db.exec(before);
 	expect(read()).toBe(start);
-	expect(new Date(start + UX_WINDOW_MS).toISOString()).toBe(
-		"2027-01-04T15:00:00.000Z",
+	db.exec(hold.replace("unixepoch('subsec')", String(start / 1000)));
+	expect(read()).toBe(start);
+	const withdraw = hold.replace(
+		"unixepoch('subsec')",
+		String(start / 1000 - 1),
 	);
-	db.exec("UPDATE ait_lotto_ux_week SET starts_at=starts_at-1000");
+	db.exec(withdraw);
+	expect(read()).toBeNull();
 	db.exec(before);
+	db.exec("UPDATE ait_lotto_ux_week SET starts_at=starts_at-1000");
+	db.exec(withdraw);
 	expect(read()).toBe(start - 1000);
 	db.exec("UPDATE ait_lotto_ux_week SET starts_at=NULL");
 	db.exec(weekControl("stop", 1, ["first_save"]));
 	db.exec(before);
+	db.exec(weekControl("start", 1));
 	expect(read()).toBeNull();
 	db.close();
+});
+
+test("published release starts all 11 tests at 06:00 KST or later publication, exactly once", () => {
+	const floor = Date.parse("2026-12-27T06:00:00+09:00");
+	for (const delta of [-3600, 0, 47, 3 * 86400]) {
+		const db = fixture();
+		const published = floor + delta * 1000;
+		const apply = (at: number) =>
+			db.exec(
+				weekControl("start", 1).replace(
+					"unixepoch('subsec')",
+					String(at / 1000),
+				),
+			);
+		apply(published);
+		apply(published + UX_WINDOW_MS);
+		const start = Math.max(floor, published);
+		expect(
+			db
+				.query(
+					"SELECT starts_at, starts_at+604800000 AS ends_at, json_array_length(active) AS n, mode FROM ait_lotto_ux_week",
+				)
+				.get(),
+		).toEqual({
+			starts_at: start,
+			ends_at: start + UX_WINDOW_MS,
+			n: 11,
+			mode: "split",
+		});
+		db.close();
+	}
 });
