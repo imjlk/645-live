@@ -27,6 +27,8 @@ import {
 	type AdUnlockResult,
 	createAdController,
 	setResultNotification,
+	type WatchStatus,
+	watchResult,
 } from "./ad-bridge";
 import { withoutPurchasedAds } from "./ad-free";
 import {
@@ -75,8 +77,10 @@ import type { ReportState } from "./ReportHistory";
 import { type ConnectionState, subscribeRealtime } from "./realtime";
 import { missingResultWatches } from "./result-return";
 import { loadLottoStartup } from "./startup";
-import { adTelemetry, trackProduct } from "./telemetry";
+import { adTelemetry, bindUxTrial, trackProduct } from "./telemetry";
 import { useAdFree } from "./use-ad-free";
+import { useUxWeek } from "./use-ux-week";
+import type { UxPreview } from "./ux-experiment";
 import { actionArea, rememberGeneration } from "./ux-state";
 import { AccessibilityInfo, AppState } from "./web/primitives";
 
@@ -145,6 +149,14 @@ export function useLotto() {
 		api.generationAds.getSnapshot,
 	);
 	const [user, setUser] = useState<User | null>(null);
+	const [uxPreview, setUxPreview] = useState<UxPreview>(() =>
+		LOCAL_PREVIEW
+			? new URLSearchParams(globalThis.location?.search).get("uxPreview") ===
+				"all"
+				? "all"
+				: "baseline"
+			: null,
+	);
 	const [context, setContext] = useState<RoundContext | null>(null);
 	const [feed, setFeed] = useState<Feed | null>(null);
 	const feedHistory = useMemo(
@@ -174,6 +186,9 @@ export function useLotto() {
 	);
 	const [recent, setRecent] = useState<Generation[]>([]);
 	const [notificationPrompt, setNotificationPrompt] = useState(false);
+	const [promptGenerationId, setPromptGenerationId] = useState<number | null>(
+		null,
+	);
 	const promptChecked = useRef(false);
 	const [pendingPromptRound, setPendingPromptRound] = useState<number | null>(
 		null,
@@ -240,12 +255,25 @@ export function useLotto() {
 		[rawAdConfig, suppressAds],
 	);
 	const [reducedMotion, setReducedMotion] = useState(true);
+	const uxCadence: "control" | "short" | "none" | "unknown" = adConfig
+		? (adConfig.generationAdPolicy?.variant ?? "none")
+		: "unknown";
+	const ux = useUxWeek(api, user?.id, context, foreground, uxPreview);
+	useEffect(() => bindUxTrial(ux), [ux]);
 	const [celebration, setCelebration] = useState<string | null>(null);
 	const [revision, setRevision] = useState(0);
 	const [refreshing, setRefreshing] = useState(false);
 	const refreshLive = useRef<(() => void) | null>(null);
 	const attendanceRefresh = useRef<Promise<void> | null>(null);
 	const lastGenerated = useRef<Generation | null>(null);
+	const shareEntry = useRef<{ source: string; at: number } | null>(null);
+	const startShareVisit = useCallback(
+		(source: "share_control" | "share_treatment") => {
+			shareEntry.current = { source, at: Date.now() };
+			trackProduct("share_landed", source);
+		},
+		[],
+	);
 	const active = useRef(true);
 	const actionLock = useRef(false);
 	const attendanceRefreshDay = useRef<number | null>(null);
@@ -451,6 +479,17 @@ export function useLotto() {
 		attendance,
 		generationAds.continuedDay,
 	);
+	const returnAdEligible =
+		!suppressAds &&
+		!pendingGeneration &&
+		dailyGenerationAd &&
+		generationAds.ready &&
+		generationAds.remaining > 0 &&
+		!generationAds.prompt &&
+		!!adConfig?.placements.some(
+			(p) => p.placement === "generation_continue" && p.enabled,
+		);
+	const deferDaily = returnAdEligible && ux?.enabled("return_ad");
 	const counterDay = useRef<number | undefined>(undefined);
 	counterDay.current = dailyGenerationAd ? attendance?.day : undefined;
 	const adCounter = useCallback(
@@ -509,8 +548,10 @@ export function useLotto() {
 		if (outcome.status === "rejected")
 			throw new Error(adSkipRejection(outcome.code, outcome.error));
 		await applyAdSkip(outcome.receipt);
-		if (outcome.receipt.consumed === 1)
+		if (outcome.receipt.consumed === 1) {
 			trackProduct("ad_skip_redeemed", placement);
+			ux?.record("ticket_used");
+		}
 		const balance = outcome.receipt.balance;
 		setAttendance((previous) =>
 			previous?.adSkips
@@ -778,9 +819,13 @@ export function useLotto() {
 		if (
 			pendingPromptRound !== null &&
 			savedReady &&
-			!saved.some((item) => item.round === pendingPromptRound)
+			(!saved.some((item) => item.round === pendingPromptRound) ||
+				pendingPromptRound <= (context?.latestDraw?.round ?? 0) ||
+				!!results[pendingPromptRound] ||
+				attendance?.notificationsEnabled)
 		) {
 			setPendingPromptRound(null);
+			setPromptGenerationId(null);
 			setNotificationPrompt(false);
 			promptChecked.current = false;
 			return;
@@ -825,6 +870,7 @@ export function useLotto() {
 		pendingPromptRound,
 		saved,
 		context,
+		results,
 	]);
 
 	const markResultsViewed = useCallback(
@@ -848,6 +894,59 @@ export function useLotto() {
 		[store, savedReady, results, saved],
 	);
 
+	const [watchFailures, setWatchFailures] = useState<number[]>([]);
+	const observeWatch = useCallback(
+		(status: WatchStatus, round: number) => {
+			trackProduct("notification_watch_result", status);
+			setWatchFailures((previous) =>
+				status === "error"
+					? [...new Set([...previous, round])]
+					: previous.filter((r) => r !== round),
+			);
+			if (status === "registered")
+				setAttendance((previous) =>
+					previous?.notificationsEnabled
+						? {
+								...previous,
+								watchedResultRounds: [
+									...new Set([...(previous.watchedResultRounds ?? []), round]),
+								],
+							}
+						: previous,
+				);
+			if (status === "registered") ux?.record("watch_registered", round);
+			if (status === "error") ux?.record("notification_error", round);
+		},
+		[ux],
+	);
+	const latestRound = context?.latestDraw?.round ?? 0;
+	const currentRound = context?.targetRound;
+	const canRegister = useCallback(
+		(round: number) =>
+			!!currentRound &&
+			round <= currentRound &&
+			round >= currentRound - 1 &&
+			round > latestRound &&
+			!results[round] &&
+			saved.some((item) => item.round === round),
+		[currentRound, latestRound, results, saved],
+	);
+	const retryWatch = useCallback(
+		(round: number) =>
+			run("notifications", async () => {
+				if (!attendance?.notificationsEnabled || !canRegister(round)) return;
+				await watchResult(api, round, observeWatch);
+				await refreshPrivate(true);
+			}),
+		[
+			run,
+			attendance?.notificationsEnabled,
+			canRegister,
+			api,
+			observeWatch,
+			refreshPrivate,
+		],
+	);
 	// Share concurrent saves and repairs until a fresh server snapshot can confirm the watch.
 	const watchSnapshot =
 		user && attendance?.notificationsEnabled
@@ -859,16 +958,14 @@ export function useLotto() {
 			if (!watchSnapshot) return Promise.resolve();
 			const existing = registered.get(round);
 			if (existing) return existing;
-			const request = api
-				.request("/api/app/v1/notifications/watch-result", { round })
-				.catch((error) => {
-					registered.delete(round);
-					throw error;
-				});
+			const request = watchResult(api, round, observeWatch).catch((error) => {
+				registered.delete(round);
+				throw error;
+			});
 			registered.set(round, request);
 			return request;
 		};
-	}, [api, watchSnapshot]);
+	}, [api, watchSnapshot, observeWatch]);
 	// Rebuild from the device's actual saved numbers, including saves from older bundles.
 	const watchKey =
 		savedReady &&
@@ -893,7 +990,7 @@ export function useLotto() {
 		return () => globalThis.window?.removeEventListener("online", sync);
 	}, [foreground, refreshing, watchKey, registerWatch]);
 
-	async function save(generation: Generation) {
+	async function save(generation: Generation, source: "generator" | "recent") {
 		if (!store || !savedReady)
 			throw new Error("보관함 연결을 먼저 확인해 주세요.");
 		const items = await store.add({
@@ -905,6 +1002,7 @@ export function useLotto() {
 			savedAt: Date.now(),
 		});
 		setSaved(items);
+		setPromptGenerationId(generation.id);
 		setPendingPromptRound(generation.round);
 		if (attendance?.engagementStudy)
 			createJourneyFlow("saved").track(
@@ -915,13 +1013,17 @@ export function useLotto() {
 			"combination_saved",
 			saved.length === 0 ? "first_save" : "save",
 		);
-		setNotice("이 기기의 보관함에 저장했어요.");
+		if (!saved.some((item) => item.round === generation.round)) {
+			trackProduct("round_first_saved", source);
+			ux?.record("first_saved", generation.round);
+		}
 
 		if (
 			attendance?.notificationsEnabled &&
 			!attendance.watchedResultRounds?.includes(generation.round) &&
 			generation.round >= (context?.targetRound ?? 1) - 1 &&
-			!results[generation.round]
+			!results[generation.round] &&
+			generation.round > (context?.latestDraw?.round ?? 0)
 		)
 			await registerWatch(generation.round).catch(() =>
 				setNotice(
@@ -949,18 +1051,32 @@ export function useLotto() {
 				previous && previous.serverTime > round.serverTime ? previous : round,
 			);
 			setCurrent(response.generation);
+			// A delayed onboarding read must not follow a different generation.
+			setPendingPromptRound(null);
+			setPromptGenerationId(null);
+			setNotificationPrompt(false);
 			// The successful POST confirms the public record was committed. Feed
 			// pagination must not hide this receipt when other users generate quickly.
 			setPublishedGenerationId(response.generation.id);
 			setRecent((items) => rememberGeneration(items, response.generation));
 			trackProduct("generation_succeeded");
+			if (shareEntry.current) {
+				const elapsed = Date.now() - shareEntry.current.at;
+				if (elapsed >= 0 && elapsed < 300_000)
+					trackProduct("share_generated", shareEntry.current.source);
+				shareEntry.current = null;
+			}
+			ux?.record("generated", response.generation.round);
 			if (!suppressAds)
 				adTelemetry.track("generation_succeeded", {
 					placement: "generation_continue",
 					policy: generationPolicyLabel,
 				});
 			if (deviceCounter && !suppressAds)
-				api.generationAds.generated(response.generation.id);
+				api.generationAds.generated(
+					response.generation.id,
+					!!deferDaily && !adFlow,
+				);
 			setAdConfig((previous) =>
 				previous
 					? {
@@ -1018,10 +1134,47 @@ export function useLotto() {
 
 	return {
 		user,
+		ux,
+		uxCadence,
+		startShareVisit,
+		uxPreview,
+		setUxPreview,
 		preferences: api.preferences,
 		recent,
 		actionError,
 		notificationPrompt,
+		retryWatch,
+		missingWatches: attendance?.notificationsEnabled
+			? [...new Set(saved.map((item) => item.round))].filter(
+					(round) =>
+						canRegister(round) &&
+						(attendance.watchedResultRounds
+							? !attendance.watchedResultRounds.includes(round)
+							: watchFailures.includes(round)),
+				)
+			: [],
+		orphanWatches:
+			attendance?.notificationsEnabled && savedReady
+				? (attendance.watchedResultRounds ?? []).filter(
+						(round) =>
+							!saved.some((item) => item.round === round) &&
+							round > latestRound &&
+							!results[round],
+					)
+				: [],
+		cancelWatch: (round: number) =>
+			run("notifications", async () => {
+				if (
+					!attendance?.notificationsEnabled ||
+					!attendance.watchedResultRounds?.includes(round)
+				)
+					return;
+				await api.request("/api/app/v1/notifications/cancel-watch", { round });
+				await refreshPrivate(true);
+				setNotice(`${round}회 결과 알림을 취소했어요.`);
+			}),
+		promptGenerationId,
+		pendingPromptRound,
 		dismissNotificationPrompt: () => {
 			setNotificationPrompt(false);
 			// Persist only after a response, never before the dialog can be seen.
@@ -1036,6 +1189,7 @@ export function useLotto() {
 		loadReport,
 		context,
 		generationReady,
+		returnAdEligible,
 		foreground,
 		feed,
 		history,
@@ -1055,7 +1209,8 @@ export function useLotto() {
 		generationAdRequired:
 			adConfig?.generationAdPolicy?.counter === "device"
 				? generationAds.ready &&
-					(generationAds.remaining === 0 || dailyGenerationAd) &&
+					(generationAds.remaining === 0 ||
+						(dailyGenerationAd && !deferDaily)) &&
 					adConfig.placements.some(
 						(p) => p.placement === "generation_continue" && p.enabled,
 					)
@@ -1158,7 +1313,7 @@ export function useLotto() {
 						? "ad"
 						: "free";
 			journey.track("journey_generation_started", route);
-			return await run("generate", async () => {
+			const generatedOk = await run("generate", async () => {
 				try {
 					const deviceCounter =
 						adConfig?.generationAdPolicy?.counter === "device";
@@ -1202,6 +1357,7 @@ export function useLotto() {
 						deviceCounter || adFree.owned,
 						adFlow,
 					);
+					if (route === "ad") ux?.record("ad_continued");
 					journey.track("journey_generation_finished", route);
 				} catch (error) {
 					if (
@@ -1216,11 +1372,19 @@ export function useLotto() {
 					throw error;
 				}
 			});
+			if (!generatedOk) ux?.record("generation_error");
+			return generatedOk;
 		},
-		save: (generation: Generation) => run("save", () => save(generation)),
+		save: (
+			generation: Generation,
+			source: "generator" | "recent" = "generator",
+		) => run("save", () => save(generation, source)),
 		remove: (item: SavedCombination) =>
 			run("remove", async () => {
-				if (store) setSaved(await store.remove(item.id));
+				if (store) {
+					setSaved(await store.remove(item.id));
+					ux?.record("removed", item.round);
+				}
 			}),
 		removePublic: (item: SavedCombination) =>
 			run("removePublic", async () => {
@@ -1232,7 +1396,10 @@ export function useLotto() {
 						id === item.generationId ? null : id,
 					);
 				}
-				if (store) setSaved(await store.remove(item.id));
+				if (store) {
+					setSaved(await store.remove(item.id));
+					ux?.record("removed", item.round);
+				}
 				setNotice(
 					result.deleted
 						? "내 공개 생성 내역과 기기 보관 번호를 삭제했어요."
@@ -1252,6 +1419,7 @@ export function useLotto() {
 				}
 				journey.track("journey_attendance_succeeded", result.recovery);
 				trackProduct("attendance_completed");
+				ux?.record("checked_in");
 				const state = result.attendance ?? (await api.attendance());
 				receiveAttendance(state);
 				const daily = state.promotions.find(
@@ -1339,6 +1507,7 @@ export function useLotto() {
 			}),
 		notifications: (enabled: boolean) =>
 			run("notifications", async () => {
+				setWatchFailures([]);
 				const template = attendance?.notificationTemplateCode;
 				if (!template) throw new Error("결과 알림을 준비 중이에요.");
 				// A deliberate choice also completes onboarding for existing users.
@@ -1353,14 +1522,32 @@ export function useLotto() {
 				}
 				const rounds = saved
 					.map((v) => v.round)
-					.filter((r) => r >= (context?.targetRound ?? 1) - 1);
+					.filter(
+						(r) =>
+							r >= (context?.targetRound ?? 1) - 1 &&
+							!results[r] &&
+							r > (context?.latestDraw?.round ?? 0),
+					);
 				let opted: boolean;
 				try {
-					opted = await setResultNotification(api, template, enabled, rounds);
+					opted = await setResultNotification(api, template, enabled, rounds, {
+						agreement: (outcome) => {
+							trackProduct("notification_agreement_result", outcome);
+							if (outcome === "agreementRejected")
+								ux?.record("notification_declined");
+							if (outcome === "disabled") ux?.record("notification_disabled");
+							if (outcome === "error") ux?.record("notification_error");
+						},
+						watch: observeWatch,
+					});
 				} finally {
 					// Agreement may succeed before a round watch fails. Keep the switch
 					// consistent with the saved consent even on that partial failure.
 					await refreshPrivate(true);
+				}
+				if (enabled && !opted) {
+					setNotice("보관함에서 언제든 결과 알림을 켤 수 있어요.");
+					return;
 				}
 				trackProduct(opted ? "notification_enabled" : "notification_disabled");
 				setNotice(
@@ -1407,15 +1594,23 @@ export function useLotto() {
 				setSaved(await store.clear());
 				if (user) await api.notificationPrompt(user).clear();
 				const result = await api.withdraw();
+				await ux?.clear();
 				lastGenerated.current = null;
+				shareEntry.current = null;
 				attendanceRefreshDay.current = null;
 				setUser(null);
 				setSaved([]);
+				setResults({});
+
+				setWatchFailures([]);
+				setReports({});
+				seenWins.current.clear();
 				setRecent([]);
 				setCurrent(null);
 				setPublishedGenerationId(null);
 				setNotificationPrompt(false);
 				setPendingPromptRound(null);
+				setPromptGenerationId(null);
 				promptChecked.current = false;
 				setSavedReady(false);
 				setAdConfig(null);

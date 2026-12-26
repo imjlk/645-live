@@ -241,3 +241,19 @@ for (const arm of ["control", "short"] as const) {
 		expect(reopened.getSnapshot().continuedDay).toBe(101);
 	});
 }
+
+test("a deferred daily continuation is due immediately after the next successful generation and survives relaunch", async () => {
+	const backing = storage();
+	const counter = createGenerationAdCounter(backing, "defer", () => 0);
+	await counter.load(base);
+	expect(counter.getSnapshot().remaining).toBe(5);
+	counter.generated(10, true);
+	expect(counter.getSnapshot().remaining).toBe(0);
+	await Bun.sleep(1);
+	const reopened = createGenerationAdCounter(backing, "defer", () => 0);
+	await reopened.load(base);
+	expect(reopened.getSnapshot().remaining).toBe(0);
+	reopened.continued(22);
+	reopened.generated(10, true);
+	expect(reopened.getSnapshot().remaining).toBe(5);
+});

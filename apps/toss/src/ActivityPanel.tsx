@@ -22,6 +22,7 @@ import { Banner } from "./Banner";
 import { createPerformanceTracker } from "./performance";
 import { trackProduct } from "./telemetry";
 import { useTheme } from "./theme";
+import type { UxTrial } from "./ux-experiment";
 import { Button, SegmentedControl } from "./web/controls";
 import {
 	ActivityIndicator,
@@ -35,6 +36,7 @@ import {
 
 const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
 export function ActivityPanel({
+	ux,
 	active,
 	initialRound,
 	initialNumber,
@@ -44,6 +46,7 @@ export function ActivityPanel({
 	onOverview,
 	onNumberPress,
 }: {
+	ux?: UxTrial | null;
 	active: boolean;
 	initialRound?: number;
 	initialNumber?: number;
@@ -101,6 +104,7 @@ export function ActivityPanel({
 		[selected, setSelected] = useState<number | null>(initialNumber ?? null),
 		[more, setMore] = useState(false);
 	const [entryDetail, setEntryDetail] = useState(initialNumber !== undefined);
+	const [showBasis, setShowBasis] = useState(false);
 	const [foreground, setForeground] = useState(
 		AppState.currentState !== "background" &&
 			AppState.currentState !== "inactive",
@@ -150,6 +154,7 @@ export function ActivityPanel({
 		const key = `${snapshot?.round}:${period}:${selected}`;
 		if (detailVisit.current !== key) {
 			detailVisit.current = key;
+			ux?.record("report_used");
 			trackProduct(
 				"insights_detail_viewed",
 				entryDetail ? "number_preview" : "ranking",
@@ -164,6 +169,7 @@ export function ActivityPanel({
 		period,
 		selected,
 		entryDetail,
+		ux,
 	]);
 	const personal = savedNumbers.filter(
 		(item) => item.round === snapshot?.round,
@@ -204,9 +210,11 @@ export function ActivityPanel({
 					: "아직 순위 없음"}{" "}
 				· 등장 비중 {percent(selectedData.number.share)}
 			</Text>
-			<Text style={[s.caption, muted]}>
-				비중은 선택 기간의 전체 번호 등장 횟수 기준이에요.
-			</Text>
+			{numberOnly ? (
+				<Text style={[s.caption, muted]}>
+					비중은 전체 번호 등장 횟수 기준이에요.
+				</Text>
+			) : null}
 			<Text style={[s.caption, muted]}>최근 회차별 비중</Text>
 			{!selectedData.trend.length ? (
 				<Text style={muted}>회차별 집계가 모이면 표시돼요.</Text>
@@ -357,10 +365,22 @@ export function ActivityPanel({
 								{data.records.toLocaleString()}
 								<Text style={s.unit}>조합</Text>
 							</Text>
-							<Text style={[s.caption, muted]}>
-								번호 등장 {total.toLocaleString()}회 · 비중은 전체 번호 등장
-								횟수 기준
-							</Text>
+							<Pressable
+								accessibilityRole="button"
+								accessibilityState={{ expanded: showBasis }}
+								onPress={() => setShowBasis(!showBasis)}
+								style={{ minHeight: 44, justifyContent: "center" }}
+							>
+								<Text style={[s.body, { color: theme.blue }]}>
+									{showBasis ? "집계 기준 접기" : "집계 기준 보기"}
+								</Text>
+							</Pressable>
+							{showBasis ? (
+								<Text style={[s.caption, muted]}>
+									번호 등장 {total.toLocaleString()}회 · 비중은 전체 번호 등장
+									횟수 기준이에요.
+								</Text>
+							) : null}
 						</View>
 					) : null}
 					{numberOnly ? (
@@ -556,6 +576,7 @@ export function ActivityPanel({
 										? setMore(false)
 										: onExplore(() => {
 												trackProduct("insights_patterns_viewed", period);
+												ux?.record("report_used");
 												setMore(true);
 											})
 								}

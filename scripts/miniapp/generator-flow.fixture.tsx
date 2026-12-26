@@ -98,10 +98,12 @@ mock.module("../../apps/toss/src/ad-bridge", () => ({
 		},
 	}),
 	setResultNotification: async () => true,
+	watchResult: async () => {},
 }));
 const performanceEvents: { stage?: string; outcome?: string }[] = [];
 const journeyEvents: { event: string; outcome?: string }[] = [];
 mock.module("../../apps/toss/src/telemetry", () => ({
+	bindUxTrial: () => () => {},
 	trackProduct(
 		event: string,
 		_source: string,
@@ -134,6 +136,10 @@ const at = day * 86_400_000;
 let savedRead: Promise<SavedCombination[]> | null = null;
 let checkedIn = false;
 let reconcileCheckIn = false;
+let resolvePrompt: (shown: boolean) => void;
+const promptRead = new Promise<boolean>((resolve) => {
+	resolvePrompt = resolve;
+});
 const api = {
 	preferences: {},
 	featureAds: {
@@ -185,8 +191,18 @@ const api = {
 		};
 	},
 	ensure: async () => ({ id: "fixture", displayName: "fixture" }),
-	saved: () => ({ read: async () => savedRead ?? [], clear: async () => [] }),
-	notificationPrompt: () => ({ clear: async () => {} }),
+	draw: async () => null,
+	saved: () => ({
+		read: async () => savedRead ?? [],
+		add: async (item: SavedCombination) => [item],
+		clear: async () => [],
+	}),
+	notificationPrompt: () => ({ read: () => promptRead, clear: async () => {} }),
+	uxProgress: () => ({
+		read: async () => null,
+		write: async () => {},
+		clear: async () => {},
+	}),
 	withdraw: async () => {
 		checkedIn = false;
 		return { credentialsCleared: true };
@@ -235,6 +251,8 @@ const api = {
 			serverTime: checkedIn ? at + records.size + 1 : at,
 			generatedToday: false,
 			checkedIn,
+			notificationTemplateCode: "result",
+			notificationsEnabled: false,
 			promotions: [],
 		};
 	},
@@ -371,6 +389,11 @@ expect(model.feed?.generations).toEqual([]);
 expect(model.attendance?.generatedToday).toBe(true);
 expect(attendanceReads - beforeAttendance).toBe(1);
 await act(async () => {
+	if (!model.current) throw Error("missing first generation");
+	await model.save(model.current);
+});
+expect(model.pendingPromptRound).toBe(1244);
+await act(async () => {
 	expect(await model.generate()).toBe(false);
 });
 expect(requests).toBe(1);
@@ -383,6 +406,7 @@ await act(async () => {
 });
 expect(model.current?.id).toBe(1);
 expect(model.publishedGenerationId).toBe(1);
+expect(model.promptGenerationId).toBe(1);
 const pendingIdentity = identities.at(-1);
 await advance();
 await act(async () => {
@@ -390,6 +414,13 @@ await act(async () => {
 });
 expect(identities.at(-1)).toBe(pendingIdentity);
 expect(model.publishedGenerationId).toBe(2);
+await act(async () => {
+	resolvePrompt(false);
+});
+expect(model.pendingPromptRound).toBeNull();
+expect(model.promptGenerationId).toBeNull();
+expect(model.notificationPrompt).toBe(false);
+expect(model.saved[0]?.generationId).toBe(1);
 expect(records.size).toBe(2);
 expect(model.attendance?.generatedCount).toBe(2);
 expect(model.attendance?.canCheckIn).toBe(false);
@@ -428,8 +459,10 @@ expect(progress.remaining).toBe(14);
 
 // A ticket replaces the due ad: no ad SDK call, one counter advance, and a lost
 // response is retried with the same request ID before generating once.
-progress = { ready: true, remaining: 0 };
-for (const listener of listeners) listener();
+await act(async () => {
+	progress = { ready: true, remaining: 0 };
+	for (const listener of listeners) listener();
+});
 await advance();
 loseRedeem = true;
 const beforeTicket = requests;

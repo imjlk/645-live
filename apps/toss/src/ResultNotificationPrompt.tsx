@@ -11,14 +11,31 @@ import { trackProduct } from "./telemetry";
 import { ConfirmDialog } from "./web/controls";
 
 /** One host for all tabs; do not open the native consent sheet until TDS has exited. */
-export function ResultNotificationPrompt() {
+export function ResultNotificationPrompt({
+	visible = true,
+}: {
+	visible?: boolean;
+}) {
 	const { model } = useLottoContext();
 	const { presentOverlay } = useTabShell();
 	const [mounted, setMounted] = useState(false);
 	const [open, setOpen] = useState(false);
 	const accept = useRef(false);
 	const closing = useRef(false);
-	const trigger = model.notificationPrompt && !model.busy;
+	const inline = model.ux?.enabled("inline_notification");
+	const trigger =
+		model.notificationPrompt &&
+		!model.busy &&
+		visible &&
+		model.foreground !== false;
+	useEffect(() => {
+		if (trigger)
+			model.ux?.expose(
+				"inline_notification",
+				model.pendingPromptRound ?? undefined,
+				model.uxCadence,
+			);
+	}, [trigger, model.ux, model.pendingPromptRound, model.uxCadence]);
 	const notifications = useRef(model.notifications);
 	const dismissModel = useRef(model.dismissNotificationPrompt);
 	useLayoutEffect(() => {
@@ -34,12 +51,16 @@ export function ResultNotificationPrompt() {
 		trackProduct("notification_prompt_dismissed");
 	}, []);
 	useEffect(() => {
-		if (!trigger) return;
+		if (!trigger || inline || mounted) return;
 		closing.current = false;
 		setMounted(true);
 		setOpen(true);
 		trackProduct("notification_prompt_viewed");
-	}, [trigger]);
+	}, [trigger, inline, mounted]);
+	useEffect(() => {
+		if (mounted && !model.notificationPrompt && !closing.current)
+			setOpen(false);
+	}, [mounted, model.notificationPrompt]);
 	useLayoutEffect(() => {
 		if (!mounted) return;
 		return presentOverlay(dismiss);
@@ -48,8 +69,8 @@ export function ResultNotificationPrompt() {
 	return (
 		<ConfirmDialog
 			open={open}
-			title="추첨 결과가 나오면 알려드릴까요?"
-			description="보관한 회차의 결과가 준비되면 토스 알림으로 알려드려요. 보관함에서 언제든 끌 수 있어요."
+			title={NOTIFICATION_TITLE}
+			description={NOTIFICATION_DETAIL}
 			leftButton={
 				<ConfirmDialog.Button style="weak" type="dark" onPress={dismiss}>
 					나중에
@@ -72,7 +93,6 @@ export function ResultNotificationPrompt() {
 			onClose={dismiss}
 			onExited={() => {
 				setMounted(false);
-				dismissModel.current();
 				if (accept.current) {
 					accept.current = false;
 					void notifications.current(true);
@@ -81,3 +101,7 @@ export function ResultNotificationPrompt() {
 		/>
 	);
 }
+
+export const NOTIFICATION_TITLE = "보관한 회차 결과를 알려드릴까요?";
+export const NOTIFICATION_DETAIL =
+	"추첨 후 토스로 알려드려요. 보관함에서 끌 수 있어요.";

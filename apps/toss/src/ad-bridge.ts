@@ -285,28 +285,68 @@ export function createAdController(
 		},
 	};
 }
+export type WatchStatus = "registered" | "already_ready" | "error";
+export async function watchResult(
+	api: Api,
+	round: number,
+	onWatch?: (status: WatchStatus, round: number) => void,
+) {
+	try {
+		const status = await api.request<{
+			watching: boolean;
+			resultAvailable: boolean;
+		}>("/api/app/v1/notifications/watch-result", { round });
+		if (status.watching !== true && status.resultAvailable !== true)
+			throw new Error(
+				"회차 알림을 등록하지 못했어요. 보관함에서 다시 시도해 주세요.",
+			);
+		onWatch?.(status.watching ? "registered" : "already_ready", round);
+	} catch (error) {
+		onWatch?.("error", round);
+		throw error;
+	}
+}
+
 export async function setResultNotification(
 	api: Api,
 	templateCode: string,
 	enabled: boolean,
 	rounds: number[],
+	observe?: {
+		agreement: (
+			outcome:
+				| "newAgreement"
+				| "alreadyAgreed"
+				| "agreementRejected"
+				| "disabled"
+				| "error",
+		) => void;
+		watch: (status: WatchStatus, round: number) => void;
+	},
 ) {
-	let result = "agreementRejected";
-	if (enabled) {
-		const bridge = createAppsInTossWebAdapter({
-			appKey: "645-live",
-			loadSdk: () => import("@apps-in-toss/web-framework"),
+	let result: "newAgreement" | "alreadyAgreed" | "agreementRejected" =
+		"agreementRejected";
+	try {
+		if (enabled) {
+			const bridge = createAppsInTossWebAdapter({
+				appKey: "645-live",
+				loadSdk: () => import("@apps-in-toss/web-framework"),
+			});
+			const response = await bridge.requestNotificationAgreement(templateCode);
+			result = response.result;
+		}
+		await api.request("/api/app/v1/notifications/agreement", {
+			templateCode,
+			result,
 		});
-		const response = await bridge.requestNotificationAgreement(templateCode);
-		result = response.result;
+	} catch (error) {
+		observe?.agreement("error");
+		throw error;
 	}
-	await api.request("/api/app/v1/notifications/agreement", {
-		templateCode,
-		result,
-	});
+	observe?.agreement(enabled ? result : "disabled");
 	const optedIn = result === "alreadyAgreed" || result === "newAgreement";
 	if (optedIn)
 		for (const round of new Set(rounds))
-			await api.request("/api/app/v1/notifications/watch-result", { round });
+			await watchResult(api, round, observe?.watch);
 	return optedIn;
 }

@@ -8,6 +8,7 @@ import {
 	generationResultStatus,
 	winningGenerations,
 } from "@645/lotto-core";
+import { getTossShareLink, share } from "@apps-in-toss/web-framework";
 import {
 	useEffect,
 	useMemo,
@@ -19,10 +20,13 @@ import { API_BASE } from "./api";
 import { Balls } from "./Balls";
 import { previousGenerationResults } from "./generation-result-view";
 import { ShoppingRecommendation } from "./ShoppingRecommendation";
+import { trackProduct } from "./telemetry";
 import { useTheme } from "./theme";
+import type { LottoModel } from "./use-lotto";
 import { Button } from "./web/controls";
 import {
 	ActivityIndicator,
+	Alert,
 	StyleSheet,
 	Text,
 	useWindowDimensions,
@@ -33,11 +37,17 @@ export function GenerationResultsContent({
 	active,
 	onInsights,
 	initialRound,
+	ux,
+	uxCadence,
+	onMake,
 	onNumberPress,
 }: {
 	active: boolean;
 	onInsights?: (round: number) => void;
 	initialRound?: number;
+	ux?: LottoModel["ux"];
+	uxCadence?: LottoModel["uxCadence"];
+	onMake?: () => void;
 	onNumberPress?: (round: number, number: number) => void;
 }) {
 	const theme = useTheme();
@@ -69,6 +79,47 @@ export function GenerationResultsContent({
 		Math.min(36, Math.floor((Math.min(width, 640) - 120) / 7)),
 	);
 	const [picker, setPicker] = useState(false);
+	const sharedRound =
+		active && !picker && selected?.draw ? selected.round : undefined;
+	const showShare =
+		ux?.active.includes("result_share") || ux?.enabled("result_share");
+	const specific = ux?.enabled("result_share");
+	const sharing = useRef(false);
+	const currentRound = useRef(sharedRound);
+	currentRound.current = sharedRound;
+	useEffect(() => {
+		if (sharedRound) ux?.expose("result_share", sharedRound, uxCadence);
+	}, [sharedRound, ux, uxCadence]);
+	useEffect(
+		() => () => {
+			currentRound.current = undefined;
+		},
+		[],
+	);
+	async function shareResult() {
+		if (!sharedRound || sharing.current || !ux) return;
+		sharing.current = true;
+		const source = specific ? "share_treatment" : "share_control";
+		try {
+			const link = await getTossShareLink(
+				`intoss://645-live/results?round=${sharedRound}&entry=${source}`,
+			);
+			if (currentRound.current !== sharedRound) return;
+			if (!link) throw new Error("link unavailable");
+			await share({
+				message: `${sharedRound}회 추첨 결과를 확인해 보세요.\n${link}`,
+			});
+			trackProduct("share_requested", source);
+			ux.record("share_requested", sharedRound);
+		} catch {
+			trackProduct("share_failed", source);
+			ux.record("share_failed", sharedRound);
+			if (currentRound.current === sharedRound)
+				Alert.alert("공유를 열지 못했어요", "잠시 후 다시 시도해 주세요.");
+		} finally {
+			sharing.current = false;
+		}
+	}
 	const initialApplied = useRef(false);
 	useEffect(() => {
 		if (!active) return;
@@ -208,6 +259,23 @@ export function GenerationResultsContent({
 								/>
 							</View>
 						</View>
+					) : null}
+					{showShare && sharedRound ? (
+						<Button
+							size="medium"
+							style="weak"
+							display="full"
+							onPress={() => void shareResult()}
+						>
+							{specific
+								? `${sharedRound}회 결과 공유하기`
+								: "친구에게 공유하기"}
+						</Button>
+					) : null}
+					{onMake ? (
+						<Button size="medium" display="full" onPress={onMake}>
+							이번 회차 번호 만들러 가기
+						</Button>
 					) : null}
 					{selected.totalGenerations === 0 ? (
 						<View style={[s.notice, { backgroundColor: theme.surface }]}>

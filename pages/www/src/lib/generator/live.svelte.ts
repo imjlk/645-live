@@ -35,7 +35,11 @@ export function createLiveGenerations(
 	initial: GenerationPreview,
 	base: () => string,
 ) {
-	let context = $state(initial.context);
+	// Public snapshots can predate the campaign by days. Only the live refresh
+	// provides the server clock and a valid experiment schedule.
+	let context = $state<RoundContext | null>(
+		initial.context ? { ...initial.context, uxWeek: null } : null,
+	);
 	let feed = $state(initial.feed);
 	// Subscription events update this non-reactive snapshot. Only batch commits
 	// change the rendered feed, including its rows and all 45 absolute counters.

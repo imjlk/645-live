@@ -39,6 +39,7 @@ import type { GenerationResponse } from "./generation-request";
 import { RequestTimeoutError, recoverableCheckInError } from "./request-error";
 import { resolveLottoRuntime } from "./runtime-config";
 import { createSavedStore } from "./saved-store";
+import { normalizeUxProgress, type UxProgress } from "./ux-experiment";
 import { createPreferencesStore } from "./ux-state";
 import { createSessionStorage } from "./web/session";
 
@@ -472,6 +473,13 @@ export function createApi() {
 			storage.storage,
 			`${runtime.storageKey}.preferences.v1`,
 		),
+		uxProgress: (userId: string) =>
+			createPersistentJsonAtom<UxProgress | null>({
+				storage: storage.storage,
+				key: `${runtime.storageKey}.ux.v1.${userId}`,
+				fallback: null,
+				normalize: normalizeUxProgress,
+			}),
 		notificationPrompt: (user: User) =>
 			createPersistentJsonAtom<boolean>({
 				storage: storage.storage,

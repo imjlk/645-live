@@ -6,6 +6,7 @@ import { FEATURE_AD_POLICY } from "./feature-ad-counter";
 import { useTabShell } from "./TabShell";
 import { adTelemetry } from "./telemetry";
 import { useTheme } from "./theme";
+import type { LottoModel } from "./use-lotto";
 import { Button, ConfirmDialog } from "./web/controls";
 import { Text, View } from "./web/primitives";
 export type FeatureRequest = {
@@ -14,6 +15,7 @@ export type FeatureRequest = {
 };
 type Choice = "ad" | "ticket" | null;
 export function FeatureAccessPrompt({
+	experiment,
 	request,
 	continueFeature,
 	continueWithTicket,
@@ -21,6 +23,7 @@ export function FeatureAccessPrompt({
 	onDone,
 	entryPoint = "feature",
 }: {
+	experiment?: Pick<LottoModel, "ux" | "uxCadence" | "context">;
 	request: FeatureRequest | null;
 	continueFeature: (
 		feature: "custom" | "report",
@@ -39,6 +42,16 @@ export function FeatureAccessPrompt({
 	const accepted = useRef<Choice>(null);
 	const current = useRef(request);
 	const processing = useRef(false);
+	const report = request?.feature === "report";
+	const compact = report && experiment?.ux?.enabled("short_report");
+	const expose = () => {
+		if (report)
+			experiment?.ux?.expose(
+				"short_report",
+				experiment.context?.targetRound,
+				experiment.uxCadence,
+			);
+	};
 	const flow = useMemo(
 		() =>
 			request
@@ -87,6 +100,7 @@ export function FeatureAccessPrompt({
 			open={open}
 			onEntered={() => {
 				if (current.current !== request || !open || processing.current) return;
+				expose();
 				flow?.track("cta_viewed");
 			}}
 			title={
@@ -96,8 +110,10 @@ export function FeatureAccessPrompt({
 			}
 			description={
 				request.feature === "custom"
-					? "광고 한 번을 완료하면 고정·제외 번호와 홀짝 조건을 다시 여러 번 설정할 수 있어요. 기본 번호 생성은 그대로 이용할 수 있어요."
-					: "광고 한 번을 완료하면 번호별 흐름과 조합 패턴을 다시 여러 번 살펴볼 수 있어요. 기본 생성 통계는 그대로 볼 수 있어요."
+					? "광고 1회를 완료하면 맞춤 조건을 여러 번 설정할 수 있어요. 기본 번호 생성은 그대로 이용할 수 있어요."
+					: compact
+						? "광고 1회로 상세 분석을 여러 번 볼 수 있어요. 기본 통계는 그대로 볼 수 있어요."
+						: "광고 한 번을 완료하면 번호별 흐름과 조합 패턴을 다시 여러 번 살펴볼 수 있어요. 기본 생성 통계는 그대로 볼 수 있어요."
 			}
 			content={
 				ticket?.showTicket ? (
@@ -144,6 +160,7 @@ export function FeatureAccessPrompt({
 							style="weak"
 							disabled={!ticket.ticketEnabled}
 							onPress={() => {
+								expose();
 								accepted.current = "ticket";
 								setOpen(false);
 							}}
@@ -187,6 +204,7 @@ export function FeatureAccessPrompt({
 				<ConfirmDialog.Button
 					disabled={ticket ? !ticket.adEnabled : false}
 					onPress={() => {
+						expose();
 						accepted.current = "ad";
 						setOpen(false);
 					}}

@@ -18,6 +18,7 @@ mod maintenance;
 mod metrics;
 mod promotion_test;
 mod shopping;
+mod ux;
 mod web;
 
 use serde_json::Value as Json;
@@ -86,6 +87,7 @@ endpoint!(disconnect, auth::disconnect);
 endpoint!(verify_ad_free, ad_free::verify);
 endpoint!(ad_config, ads::config);
 endpoint!(metric_ingest, metrics::ingest);
+endpoint!(ux_ingest, ux::ingest);
 endpoint!(shopping_recommendations, shopping::get);
 endpoint!(ad_start, ads::start);
 endpoint!(ad_complete, ads::complete);
@@ -97,6 +99,7 @@ endpoint!(attendance_enroll, engagement::attendance_enroll);
 endpoint!(check_in, engagement::check_in);
 endpoint!(agreement, engagement::agreement);
 endpoint!(watch_result, engagement::watch_result);
+endpoint!(cancel_watch, engagement::cancel_watch);
 endpoint!(claim_promotion, engagement::claim_promotion);
 endpoint!(test_promotion, promotion_test::run);
 endpoint!(web_bootstrap, web::bootstrap);
@@ -118,6 +121,7 @@ impl Guest for Miniapp {
             routing::post("/api/app/v1/session/bootstrap-code", bootstrap_code),
             routing::post("/api/app/v1/iap/ad-free/verify", verify_ad_free),
             routing::post("/api/app/v1/metrics", metric_ingest),
+            routing::post("/api/app/v1/metrics/ux", ux_ingest),
             routing::get("/api/app/v1/session/me", session),
             routing::post("/api/app/v1/session/me", session),
             routing::post("/api/app/v1/session/withdraw", withdraw),
@@ -148,6 +152,7 @@ impl Guest for Miniapp {
             routing::post("/api/app/v1/attendance/promotion/test", test_promotion),
             routing::post("/api/app/v1/notifications/agreement", agreement),
             routing::post("/api/app/v1/notifications/watch-result", watch_result),
+            routing::post("/api/app/v1/notifications/cancel-watch", cancel_watch),
         ]
     }
     fn job_handlers() -> Vec<Job> {

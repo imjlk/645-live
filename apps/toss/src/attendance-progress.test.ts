@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
 	type AttendanceProgress,
 	attendanceInstruction,
+	attendanceProgress,
 	attendanceReady,
 	mergeAttendanceProgress,
 } from "./attendance-progress";
@@ -21,6 +22,21 @@ const progress: AttendanceProgress = {
 	restoreAfterGeneration: false,
 	restoreLimit: 1,
 };
+test("compact attendance uses the confirmed count and never unlocks by itself", () => {
+	expect(attendanceProgress(null)).toBeNull();
+	expect(attendanceProgress(progress)?.label).toBe(
+		"오늘 1/4회 · 3번 더 만들면 출석",
+	);
+	expect(
+		attendanceProgress({ ...progress, generatedCount: 9 })?.label,
+	).toContain("확인 중");
+	expect(
+		attendanceProgress({ ...progress, canCheckIn: true })?.label,
+	).toContain("출석할 수");
+	expect(
+		attendanceProgress({ ...progress, checkedIn: true, streak: 5 })?.label,
+	).toContain("5/7일");
+});
 test("one generation cannot unlock multi-generation attendance; checked-in and legacy users stay compatible", () => {
 	expect(attendanceReady(progress)).toBe(false);
 	expect(attendanceInstruction(progress)).toContain("(1/4회)");

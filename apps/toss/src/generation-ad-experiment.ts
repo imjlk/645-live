@@ -9,15 +9,21 @@ export const GENERATION_AD_EXPERIMENT = "generation-cadence-v4";
 const ASSIGNMENT_EXPERIMENT = "generation-cadence-v2";
 
 /** Stable 50:50 allocation; the internal principal is never sent to analytics. */
-export function generationAdVariant(principal: string): "control" | "short" {
+export function splitBucket(key: string, principal: string) {
 	let hash = 2166136261;
-	for (const char of `${ASSIGNMENT_EXPERIMENT}:${principal}`) {
+	for (const char of `${key}:${principal}`) {
 		hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
 	}
 	hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
 	hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
 	hash ^= hash >>> 16;
-	return (hash >>> 0) % 2 === 0 ? "control" : "short";
+	return (hash >>> 0) % 2;
+}
+
+export function generationAdVariant(principal: string): "control" | "short" {
+	return splitBucket(ASSIGNMENT_EXPERIMENT, principal) === 0
+		? "control"
+		: "short";
 }
 
 export function generationExperimentPolicy(

@@ -141,12 +141,14 @@ export function GeneratedInsightsScreen({
 							) : null}
 							{numberRoute && source === "draw" && params.number ? (
 								<DrawNumberPanel
+									ux={model.ux}
 									number={params.number}
 									active={visible && model.foreground}
 									adConfig={model.adConfig}
 								/>
 							) : (
 								<ActivityPanel
+									ux={model.ux}
 									active={visible}
 									initialRound={params.round}
 									initialNumber={params.number}
@@ -184,6 +186,7 @@ export function GeneratedInsightsScreen({
 						</IOScrollView>
 					</HideAccessibilityView>
 					<FeatureAccessPrompt
+						experiment={model}
 						request={visible ? request : null}
 						entryPoint="insights"
 						continueFeature={async (feature, flow) => {

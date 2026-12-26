@@ -1,5 +1,7 @@
 # Read-only operational status
 
+For the 168-hour miniapp experiments, see the [operator guide](../../docs/operations/toss-ux-experiments.md) and [private analytics export](sql/15-ux-week-export.sql). The first rollout is scheduled for 2026-12-29 00:00 KST. The scheduling migration skips late installations.
+
 Apply the forward operations-view migration through the normal deployment. It adds only private SQL views; it does not register them in Record API or change existing payout/message state. The views can also be inspected in the authenticated TrailBase admin SQL interface.
 
 From a consistent SQLite backup, run:

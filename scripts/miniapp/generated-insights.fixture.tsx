@@ -465,7 +465,7 @@ await act(async () => {
 	root = create(preview(null));
 });
 expect(text()).toContain("홀수 4개, 짝수 2개");
-expect(text()).toContain("✓ 실시간 등록");
+expect(text()).toContain("✓ 실시간 공개");
 expect(root.root.findAllByType("button")).toHaveLength(0);
 await act(async () => {
 	root.update(preview(feed));
@@ -499,7 +499,7 @@ await act(async () => {
 	);
 });
 expect(text()).toContain("10번은 이번 회차에 3회");
-expect(text()).not.toContain("✓ 실시간 등록");
+expect(text()).not.toContain("✓ 실시간 공개");
 await act(async () => {
 	root.update(
 		<GenerationInsightPreview

@@ -249,7 +249,7 @@ export function LiveFeed({
 						{resultPrompt}
 						<View style={s.row}>
 							<Text style={[s.eyebrow, { color: theme.blue }]}>
-								{feed?.round ?? "이번"}회 실시간 활동
+								{feed?.round ? `${feed.round}회` : "이번 회차"}
 							</Text>
 							<View style={s.live}>
 								<View
@@ -265,12 +265,6 @@ export function LiveFeed({
 									{connection === "live" ? "실시간" : "다시 연결 중"}
 								</Text>
 							</View>
-						</View>
-						<View style={s.heading}>
-							<Text style={[s.title, text]}>번호가 모이고 있어요</Text>
-							<Text style={[s.body, muted]}>
-								내가 만든 조합도 모두의 흐름에 더해져요.
-							</Text>
 						</View>
 						<LiveTotal
 							key={feed?.round ?? "loading"}
@@ -318,9 +312,6 @@ export function LiveFeed({
 								<SegmentedControl.Item value="9">9열</SegmentedControl.Item>
 							</SegmentedControl.Root>
 						</View>
-						<Text style={[s.caption, muted, { marginTop: 8 }]}>
-							늘어난 번호가 반짝이고, 추가된 횟수가 함께 보여요.
-						</Text>
 						<LiveNumberGrid
 							feed={feed}
 							reducedMotion={reducedMotion || !visible}
@@ -394,13 +385,6 @@ export function LiveFeed({
 const s = StyleSheet.create({
 	screen: { flex: 1 },
 	content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 26 },
-	heading: { marginTop: 16, gap: 10 },
-	title: {
-		fontSize: 29,
-		lineHeight: 39,
-		fontWeight: "700",
-		letterSpacing: -0.7,
-	},
 	eyebrow: { fontSize: 14, fontWeight: "600" },
 	caption: { fontSize: 12, lineHeight: 18 },
 	body: { fontSize: 15, lineHeight: 23, fontWeight: "500" },

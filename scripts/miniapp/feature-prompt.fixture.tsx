@@ -291,4 +291,31 @@ expect(root.root.findByType("ticket").props.disabled).toBe(true);
 await act(async () => {
 	root.unmount();
 });
+const exposures: string[] = [];
+await act(async () => {
+	root = create(
+		<FeatureAccessPrompt
+			request={request}
+			continueFeature={watch}
+			onDone={onDone}
+			experiment={
+				{
+					context: { targetRound: 1244 },
+					uxCadence: "control",
+					ux: {
+						enabled: (key: string) => key === "short_report",
+						expose: (key: string) => exposures.push(key),
+					},
+				} as never
+			}
+		/>,
+	);
+});
+dialog = root.root.findByType("dialog");
+expect(dialog.props.description).toContain("광고 1회");
+expect(dialog.props.description).toContain("기본 통계");
+expect(dialog.props.leftButton.props.children).toBe("나중에");
+await act(async () => dialog.props.onEntered());
+expect(exposures).toEqual(["short_report"]);
+await act(async () => root.unmount());
 console.log("feature continuation ordering and cancellation passed");

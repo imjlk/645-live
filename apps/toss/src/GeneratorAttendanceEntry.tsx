@@ -1,5 +1,9 @@
 import type { Attendance } from "./api";
-import { attendanceInstruction, attendanceReady } from "./attendance-progress";
+import {
+	attendanceInstruction,
+	attendanceProgress,
+	attendanceReady,
+} from "./attendance-progress";
 import { JourneyImpression } from "./JourneyImpression";
 import { createJourneyFlow } from "./journey-telemetry";
 import { pointWindowHeadline } from "./reward-policy";
@@ -9,12 +13,14 @@ import { Pressable, StyleSheet, Text, View } from "./web/primitives";
 
 export function GeneratorAttendanceEntry({
 	attendance,
+	compact = false,
 	onPress,
 	active = true,
 	primary = false,
 	disabled = false,
 }: {
 	attendance: Attendance | null;
+	compact?: boolean;
 	onPress: () => void;
 	active?: boolean;
 	primary?: boolean;
@@ -61,6 +67,12 @@ export function GeneratorAttendanceEntry({
 			? "ready"
 			: "needs_generation";
 	if (ready) title = "번호 완성! 오늘 출석도 잊지 마세요";
+	const progress = compact ? attendanceProgress(attendance) : null;
+	if (progress) {
+		title = progress.label;
+		if (!ready || caption === "오늘 만든 번호로 출석할 수 있어요.")
+			caption = "";
+	}
 	const openAttendance = () => {
 		createJourneyFlow("generator").track("attendance_entry_clicked", state);
 		onPress();
@@ -80,7 +92,9 @@ export function GeneratorAttendanceEntry({
 					>
 						{title}
 					</Text>
-					<Text style={[s.caption, { color: theme.muted }]}>{caption}</Text>
+					{caption ? (
+						<Text style={[s.caption, { color: theme.muted }]}>{caption}</Text>
+					) : null}
 					<Button
 						display="full"
 						style={primary ? "fill" : "weak"}
@@ -107,7 +121,9 @@ export function GeneratorAttendanceEntry({
 						<Text style={[s.title, { color: ready ? theme.blue : theme.text }]}>
 							{title}
 						</Text>
-						<Text style={[s.caption, { color: theme.muted }]}>{caption}</Text>
+						{caption ? (
+							<Text style={[s.caption, { color: theme.muted }]}>{caption}</Text>
+						) : null}
 						{notice ? (
 							<Text style={[s.caption, { color: theme.blue }]}>{notice}</Text>
 						) : null}
@@ -133,6 +149,7 @@ const s = StyleSheet.create({
 		minHeight: 76,
 	},
 	copy: { flex: 1, gap: 4 },
+	progress: { flexDirection: "row", gap: 5, marginTop: 6 },
 	title: { fontSize: 15, lineHeight: 23, fontWeight: "500" },
 	caption: { fontSize: 12, lineHeight: 18 },
 	action: { fontSize: 14, lineHeight: 22, fontWeight: "500" },

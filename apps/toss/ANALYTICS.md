@@ -17,6 +17,12 @@ read. The visible saved summary still owns that observation. Both additions
 require the server's `followUpMetrics` flag to avoid submitting unsupported
 events to an older server.
 
+## Seven-day UX experiments
+
+The [rollout and reporting guide](../../docs/operations/toss-ux-experiments.md) covers ten concurrent miniapp tests and a separate web entry test. They share one server-defined 168-hour window. Each eligible test has a stable assignment and its own outcome window. SDK events `lotto_ux_exposed` and `lotto_ux_outcome` carry bounded experiment labels, cohort day, primary outcome flag and elapsed time. SDK ad events can include `ux_revision` and `ux_flags` in [UX_TESTS order](../../packages/lotto-core/src/ux-week.ts). Each character represents control (C), treatment (T) or no exposure (-). Shopping is excluded from these tests and contribution calculations.
+
+The authenticated `/api/app/v1/metrics/ux` route records test exposures, first outcomes and repeated activity in the separate analytics database. The server derives the arm from the authenticated principal. It records each actual ad impression or generation once, even when several tests overlap. The legacy generation-ad payload remains unchanged. The [weekly export](../../services/trailbase/sql/15-ux-week-export.sql) uses export-local visitor numbers and excludes internal account keys, draw rounds and combinations. Share-link requests, landings and generation after landing have separate counters. A resolved share request does not prove delivery.
+
 ## Optional shopping recommendations
 
 `lotto_shopping_viewed`, `lotto_shopping_clicked`, `lotto_shopping_opened`, and `lotto_shopping_open_failed` use bounded `placement` (`generator` or `previous_results`), `product_id`, and `app_version`. No affiliate URL, product title, user identity or purchase data enters event parameters. Local preview does not send production events.
@@ -35,7 +41,7 @@ The console uses these three conversions, with saving as the representative conv
 
 Statistics consumption: `lotto_insights_viewed`, `lotto_insights_detail_viewed`, and `lotto_insights_patterns_viewed`. Only a completed feature action records the corresponding detail/pattern event; dismissing an ad prompt does not. Screen visibility and stable selection keys prevent render-driven duplicates.
 
-All app-owned product and ad events include a bounded `app_version`. Product conversion events expose only a bounded `source`. Performance events additionally project the allowed stage, outcome and bounded duration. Ad events project placement, format, policy, attempt-local flow ID, outcome and entry point. Never add credentials, account IDs, generated combinations or raw errors to these payloads. The SDK manages its own anonymous identity.
+All app-owned product and ad events include a bounded `app_version`. Core generation, save and result conversion events expose only a bounded `source`. Performance events additionally project the allowed stage, outcome and bounded duration. Ad events project placement, format, policy, attempt-local flow ID, outcome and entry point. Never add credentials, account IDs, generated combinations or raw errors to these payloads. The SDK manages its own anonymous identity.
 
 ## Separate denominators
 
@@ -44,6 +50,8 @@ Full-screen attempts: `lotto_ad_cta_viewed` → `lotto_ad_requested` → `lotto_
 `lotto_ad_feature_outcome` separately records whether the requested feature continued, failed or was abandoned after the ad flow returned. Ad settlement and the feature action are separate stages; an already settled ad cannot suppress the later feature outcome. Retained tabs use their navigation focus as well as native screen visibility for result impressions and banner requests.
 
 Banners: `lotto_ad_banner_slot_viewed` → `lotto_ad_banner_requested` → `lotto_ad_banner_rendered` → `lotto_ad_banner_viewable`; SDK impression and click callbacks remain separate events. Rendering is not proof of viewability. A banner request denominator cannot explain the percentage of visitors who completed a full-screen ad.
+
+Use the [WebView banner SDK](https://developers-apps-in-toss.toss.im/documentation/common/monetization/iaa/web-banner) impression callback for observed impressions. A retained slot can show new creatives through SDK refresh. Each new SDK request receives an independent, app-generated flow ID with `entry_point=banner_refresh` after the first fill. Only the initial mount produces a slot request. Deduplicate callbacks within a fill. The last 32 SDK request IDs remain in memory for that slot and never enter telemetry. Missing metadata falls back to the original slot flow.
 
 Compare versions with the same window and traffic mix. Confirm delivery before interpreting missing events as zero conversions. Measure ad opportunity among visitors, completion among shown ads, successful generation after settlement, save conversion, and return visits together.
 
@@ -61,9 +69,9 @@ Official references: [event logging](https://developers-apps-in-toss.toss.im/doc
 
 ## Result return links
 
-A saved-result route accepts `/saved?round=<draw-round>&entry=notification`. The worker supplies `context.round` as a template value, but the [documented messaging API](https://developers-apps-in-toss.toss.im/documentation/common/growth/smart-message) does not guarantee substitution in the console's destination URL. Do not assume that this payload changes a fixed approved link.
+A saved-result route accepts `/saved?round=<draw-round>&entry=notification`. The worker supplies `context.round`. The [console guide](https://developers-apps-in-toss.toss.im/guide/marketing/smart-message) supports custom parameters in a specific screen destination. Validate `saved?round={{round}}&entry=notification` with the approved template in an authorized test before relying on it. The payload alone cannot change a fixed home link.
 
-The currently approved functional template opens the home route. Its recipients can use the home unread-result entry to open their local saved results; this is not a round-targeted notification entry. Keep that fallback until a supported destination link is approved and tested. Do not change a template or request new consent implicitly during a code release. Verify the actual approved template before dispatch and test any proposed destination using the supported console workflow.
+The approved functional template was verified on 2026-12-27 KST. It opens the home route (intoss://645-live/). Keep the home unread-result entry for direct visits and legacy links. Count a targeted entry only when the saved route receives a valid round and notification entry. Do not change a template or request new consent implicitly during a code release. Verify the actual approved template before dispatch and test any proposed destination using the supported console workflow.
 
 Home returns use the existing saved tab and record `lotto_results_return_opened`. A round-targeted notification entry records `lotto_notification_result_opened`. Result viewing requires the summary to be at least half visible for one second on an active screen, including when it is below a banner. Read markers persist with each local saved combination, reopen after draw corrections, and do not suppress newly saved combinations. An absent local round is explained without showing a different round as the requested result.
 

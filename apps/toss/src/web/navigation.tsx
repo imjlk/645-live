@@ -15,7 +15,8 @@ import { type SavedParams, savedParams } from "../result-return";
 
 export const Focus = createContext(true);
 export const useIsFocused = () => useContext(Focus);
-type Params = SavedParams & {
+type Params = Omit<SavedParams, "entry"> & {
+	entry?: SavedParams["entry"] | "share_treatment" | "share_control";
 	purchaseEntry?: PurchaseEntryPoint;
 	number?: number;
 	source?: "generated" | "draw";
@@ -147,7 +148,7 @@ export function startWebNavigation() {
 	state = history.state?.lotto ?? {
 		...empty,
 		tab: tab ?? "make",
-		saved: tab === "saved" ? first.params : {},
+		saved: tab === "saved" ? savedParams(first.params) : {},
 		details: tab ? [] : [{ ...first, key: "entry" }],
 	};
 	history.replaceState({ lotto: state }, "", location.href);

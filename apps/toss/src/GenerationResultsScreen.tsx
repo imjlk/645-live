@@ -4,6 +4,7 @@ import {
 	type FeatureRequest,
 } from "./FeatureAccessPrompt";
 import { GenerationResultsContent } from "./GenerationResultsContent";
+import { resultsParams } from "./insights-route";
 import { useLottoContext } from "./LottoProvider";
 import { TabShellContext, useOverlayStack } from "./TabShell";
 import { useTheme } from "./theme";
@@ -23,12 +24,19 @@ import {
 
 export function GenerationResultsScreen() {
 	const { model } = useLottoContext();
-	const params = useParams({ from: "/results" });
+	const params = resultsParams(useParams({ from: "/results" }));
 	const visible = useVisibility();
 	const navigation = useNavigation();
 	const theme = useTheme();
 	const insets = useSafeAreaInsets();
 	const opening = useRef(false);
+	const attributed = useRef(false);
+	useEffect(() => {
+		if (visible && model.foreground && params.entry && !attributed.current) {
+			attributed.current = true;
+			model.startShareVisit(params.entry);
+		}
+	}, [visible, model.foreground, params.entry, model.startShareVisit]);
 	const visibleRef = useRef(visible);
 	visibleRef.current = visible;
 	const backEvent = useBackEvent();
@@ -86,6 +94,24 @@ export function GenerationResultsScreen() {
 								이전 회차 결과
 							</Text>
 							<GenerationResultsContent
+								ux={model.ux}
+								uxCadence={model.uxCadence}
+								onMake={
+									params.entry
+										? () => {
+												if (
+													!visibleRef.current ||
+													opening.current ||
+													request ||
+													overlay ||
+													model.busy
+												)
+													return;
+												opening.current = true;
+												navigation.replace("/");
+											}
+										: undefined
+								}
 								active={visible && model.foreground}
 								initialRound={params.round}
 								onNumberPress={openNumber}
@@ -110,6 +136,7 @@ export function GenerationResultsScreen() {
 						</IOScrollView>
 					</HideAccessibilityView>
 					<FeatureAccessPrompt
+						experiment={model}
 						request={visible ? request : null}
 						entryPoint="results"
 						continueFeature={async (feature, flow) => {

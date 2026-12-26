@@ -8,6 +8,7 @@ export {
 	LIVE_COUNT_MOTION_MS,
 } from "./live-batch";
 export { parseNumbers } from "./numbers";
+export * from "./ux-week";
 
 export const BALL_COLORS = [
 	"#D9A300",
@@ -41,6 +42,7 @@ export type SavedCombination = {
 	viewedResult?: string;
 };
 export type RoundContext = {
+	uxWeek?: import("./ux-week").UxWeek | null;
 	serverTime: number;
 	targetRound: number;
 	closesAt: number;
