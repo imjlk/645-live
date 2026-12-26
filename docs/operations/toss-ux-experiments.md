@@ -1,12 +1,12 @@
 # 앱인토스 첫 주 동시 실험 운영
 
-**2026년 12월 29일 화요일 0시부터 2027년 1월 5일 화요일 0시 직전까지 한국 시간으로 168시간 동안 미니앱 10개 항목과 웹 진입 문구를 함께 비교한다.** [예약 마이그레이션](../../services/trailbase/traildepot/migrations/U1798309100__schedule_first_ux_week.sql)이 기존 일정과 중단 내역을 보존한다. 시작 시각이 지난 뒤 처음 배포되면 소급하지 않는다. 각 기능을 사용할 시점에만 배정에 맞는 화면을 보여준다.
+**앱인토스에서 v2.4.0이 실제로 출시된 것을 확인한 뒤 미니앱 10개 항목과 웹 진입 문구를 168시간 동안 함께 비교한다.** 가장 이른 시작은 한국 시간 2026년 12월 27일 오전 6시다. 먼저 출시되면 2027년 1월 3일 오전 6시에 종료한다. 이후에 출시되면 시작 명령을 실행한 서버 시각부터 168시간을 센다. 각 기능을 사용할 시점에만 배정에 맞는 화면을 보여준다.
 
 ## 실행 순서
 
-1. [마이그레이션](../../services/trailbase/traildepot/migrations/U1798309000__miniapp_ux_week.sql)과 WASM을 서버에 먼저 적용한다. 웹과 새 미니앱을 배포하고 실제 승인 버전이 보급됐는지 확인한다. `GET /api/app/v1/lotto/round-context`의 `uxWeek`가 없거나 잘못되면 비교를 끈다. 첫 예약 시각은 `startsAt: 1798470000000`이다. 배포 전에 기존 테스트 기기에서 일정과 버전을 확인한다. 일반 이용자가 설정을 변경할 수 있는 API는 없다.
-2. 로컬의 보관함 설정에서 ‘기존 구성’, ‘개선안 전체’, ‘실제 배정’을 확인한다. 로컬은 운영 통계에 전송하지 않는다. 별도 테스트 환경에서 시작·중지와 두 기기의 실제 광고/백버튼/동의/결과 링크를 확인한다. 승인된 운영 캠페인과 테스트 캠페인을 섞지 않는다.
-3. 첫 주 대상, 표본 기준과 처리할 버전을 기록한다. 첫 주 예약이 확인되면 수동 시작 명령을 실행하지 않는다. 이후 예약이 없는 회차에서만 아래 명령을 사용한다. 아래 도구는 **SQL을 출력만 한다.** 운영자는 승인된 관리자 SQL 화면에서 필요한 문장만 실행한다. `updated=1`을 확인하고 `starts_at`과 `ends_at`을 그대로 보존한다. 시각 단위는 Unix 밀리초다.
+1. [서버 설정](../../services/trailbase/traildepot/migrations/U1798309000__miniapp_ux_week.sql)과 [이전 예약 해제](../../services/trailbase/traildepot/migrations/U1798309200__hold_first_ux_week_for_release.sql)를 배포한다. 아직 시작하지 않은 최초 예약만 해제하며, 이미 시작한 주차와 중단 내역은 유지한다. `GET /api/app/v1/lotto/round-context`에서 `uxWeek`의 `startsAt`이 null이고 리비전 1에 11개 항목이 있는지 확인한다. 서버와 웹 배포, 번들 업로드, 테스트 링크 실행, 심사 승인만으로는 시작하지 않는다.
+2. 로컬에서 ‘기존 구성’, ‘개선안 전체’, ‘실제 배정’을 확인한다. 로컬은 운영 통계에 전송하지 않는다. 승인된 운영 캠페인과 테스트 캠페인을 섞지 않는다.
+3. **콘솔의 현재 출시 버전과 업로드 기록이 일치하면** 다음 명령으로 SQL을 출력하고 승인된 관리자 환경에서 즉시 실행한다. 일반 이용자는 일정을 변경할 수 없다. 리비전 1은 11개가 모두 준비된 경우에 한해 서버 시각과 오전 6시 중 늦은 시각을 한 번만 기록한다. `updated=1`과 공개 회차 정보의 `startsAt`을 대조하고 `starts_at`과 `ends_at`을 Unix 밀리초로 보존한다. 재실행으로 기간을 연장하지 않는다.
 
 ```sh
 bun scripts/miniapp/ux-week-control.ts start 1
@@ -52,12 +52,12 @@ bun scripts/miniapp/ux-week-control.ts prepare 1 first_save
 
 `analytics`를 연결한 관리자 환경에서 [주간 내보내기](../../services/trailbase/sql/15-ux-week-export.sql)를 실행한다. 한 번의 전체 조회 결과를 헤더 없이 한 줄당 JSON 객체 한 개로 저장한다. 파일 내부에서만 유효한 순번으로 이용자를 구분한다. 여러 파일을 합쳐 같은 사람을 추론하지 않는다. 원본 내보내기와 정산 파일은 저장소에 넣지 않는다.
 
-마감 시각은 위 `ends_at`과 밀리초까지 일치하는 ISO 시각이어야 한다. 다음은 형식 예시다.
+마감 시각은 위 `ends_at`과 밀리초까지 일치하는 ISO 시각이어야 한다. 아래 예시는 12월 27일 오전 6시에 시작한 경우다. 이후에 시작했으면 실제 종료 시각을 사용한다.
 
 ```sh
-bun scripts/miniapp/ux-weekly-report.ts /private/week.jsonl '*' all 2027-01-04T15:00:00.000Z --summary
-bun scripts/miniapp/ux-weekly-report.ts /private/week.jsonl '*' all 2027-01-04T15:00:00.000Z
-bun scripts/miniapp/ux-weekly-report.ts /private/week.jsonl '*' first_save_split_v1 2027-01-04T15:00:00.000Z /private/settlement.json
+bun scripts/miniapp/ux-weekly-report.ts /private/week.jsonl '*' all 2027-01-02T21:00:00.000Z --summary
+bun scripts/miniapp/ux-weekly-report.ts /private/week.jsonl '*' all 2027-01-02T21:00:00.000Z
+bun scripts/miniapp/ux-weekly-report.ts /private/week.jsonl '*' first_save_split_v1 2027-01-02T21:00:00.000Z /private/settlement.json
 ```
 
 - `--summary`는 대조군과 개선안의 유효 표본, 전환율, 차이, 1인당 기여액 차이와 보류 사유를 한글 표로 출력한다. `behavior`는 주 행동의 개선·하락·불확실성을 나타낸다. 도중에 중단한 항목과 배정·집계 이상이 있는 항목은 판정 불가로 표시한다. 정산을 기다리는 동안에는 행동 개선이 관찰된 항목의 다음 업데이트를 준비할 수 있다. 수익 판단과 적용 여부는 별도로 검토한다.

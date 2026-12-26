@@ -21,10 +21,21 @@ export function weekControl(
 	const selected = JSON.stringify(items);
 	switch (action) {
 		case "start":
-		case "aa":
+		case "aa": {
 			if (items.length)
 				throw Error("First-week start uses the configured factors");
-			return `UPDATE ait_lotto_ux_week SET starts_at=CAST(unixepoch('subsec')*1000 AS INTEGER),mode='${action === "aa" ? "aa" : "split"}' WHERE ${state} AND starts_at IS NULL AND json_array_length(active)>0;\n${check}`;
+			// Run once the operator has verified the live bundle in Apps in Toss.
+			const now = "CAST(unixepoch('subsec')*1000 AS INTEGER)";
+			const start =
+				revision === 1
+					? `max(unixepoch('2026-12-27T06:00:00+09:00')*1000,${now})`
+					: now;
+			const ready =
+				revision === 1
+					? `mode='split' AND json(active)='${JSON.stringify(all)}' AND json_array_length(stopped)=0 AND json_array_length(shipped)=0`
+					: "json_array_length(active)>0";
+			return `UPDATE ait_lotto_ux_week SET starts_at=${start},mode='${action === "aa" ? "aa" : "split"}' WHERE ${state} AND starts_at IS NULL AND ${ready};\n${check}`;
+		}
 		case "stop":
 			if (!items.length) throw Error("Specify the switches to stop");
 			return `UPDATE ait_lotto_ux_week SET

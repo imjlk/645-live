@@ -98,7 +98,7 @@ def run():
             assert status in (400,401,403,404) or public is None, f'unexpected public records response: {status}'
             status,ctx=request(base,'/api/app/v1/lotto/round-context')
             expect(status,200,'round context')
-            assert ctx['uxWeek']['startsAt'] in (None,1798470000000) and len(ctx['uxWeek']['active'])==11
+            assert ctx['uxWeek']['startsAt'] is None and len(ctx['uxWeek']['active'])==11
             start=ctx['serverTime']-1000
             # Only the disposable synthetic depot is attached here.
             command('docker','exec',container,'bun','-e',"""
