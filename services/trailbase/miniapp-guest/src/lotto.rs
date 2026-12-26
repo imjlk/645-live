@@ -316,10 +316,12 @@ pub(crate) async fn round_context(_req: &mut Request) -> ApiResult<Json> {
         &[],
     )?;
     let latest = rows.first().map(|r| -> ApiResult<Json> { Ok(json!({"round":db::integer(&r[0],"round")?,"numbers":r[1..7].iter().map(|n| db::integer(n,"number")).collect::<ApiResult<Vec<_>>>()?,"bonus":db::integer(&r[7],"bonus")?,"drawDate":db::text(&r[8],"date")?})) }).transpose()?;
+    // Missing or invalid experiment settings must not interrupt the lottery service.
+    let week = crate::ux::week(&mut tx).ok();
     db::tx_commit(&mut tx)?;
     let round = target_round(now);
     Ok(
-        json!({"serverTime":now,"targetRound":round,"closesAt":close_time(round),"drawsAt":close_time(round)+2_100_000,"latestDraw":latest}),
+        json!({"serverTime":now,"targetRound":round,"closesAt":close_time(round),"drawsAt":close_time(round)+2_100_000,"latestDraw":latest,"uxWeek":week}),
     )
 }
 const FEED_PAGE_SIZE: usize = 30;

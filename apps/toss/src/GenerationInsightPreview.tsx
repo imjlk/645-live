@@ -65,7 +65,7 @@ export function GenerationInsightPreview({
 					accessibilityLabel="실시간 생성 내역에 등록했어요"
 				>
 					<Badge size="tiny" type="green" badgeStyle="weak">
-						✓ 실시간 등록
+						✓ 실시간 공개
 					</Badge>
 				</View>
 			) : null}

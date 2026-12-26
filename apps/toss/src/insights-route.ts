@@ -1,5 +1,7 @@
 export type InsightsParams = { round?: number; number?: number };
-export type ResultsParams = Pick<InsightsParams, "round">;
+export type ResultsParams = Pick<InsightsParams, "round"> & {
+	entry?: "share_control" | "share_treatment";
+};
 export type NumberStatisticsParams = {
 	round?: number;
 	number: number;
@@ -23,8 +25,17 @@ export function numberStatisticsParams(
 export function resultsParams(
 	params: Readonly<object | undefined>,
 ): ResultsParams {
-	const { round } = insightsParams(params);
-	return round === undefined ? {} : { round };
+	const raw = params as Record<string, unknown> | undefined;
+	const entry = raw?.entry;
+	const shared = entry === "share_control" || entry === "share_treatment";
+	const { round } = insightsParams({
+		round:
+			shared && typeof raw?.round === "string" && /^[1-9]\d*$/.test(raw.round)
+				? Number(raw.round)
+				: raw?.round,
+	});
+	if (round === undefined) return {};
+	return shared ? { round, entry } : { round };
 }
 
 /** Granite parses deep-link values before validating; ignore malformed optional filters. */

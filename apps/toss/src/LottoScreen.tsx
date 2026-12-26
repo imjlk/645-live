@@ -38,6 +38,7 @@ import { GenerationAdWaitNotice } from "./GenerationAdWaitNotice";
 import { GenerationInsightPreview } from "./GenerationInsightPreview";
 import { GeneratorAttendanceEntry } from "./GeneratorAttendanceEntry";
 import { generationOptionsError } from "./generation-options";
+import { InlineResultNotification } from "./InlineResultNotification";
 import { JourneyImpression } from "./JourneyImpression";
 import { createJourneyFlow } from "./journey-telemetry";
 import { GenerationRow, LiveFeed, relativeTime } from "./LiveFeed";
@@ -158,12 +159,12 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		!!model.attendance &&
 		!model.attendance.checkedIn &&
 		attendanceReady(model.attendance);
-	const firstSavePending =
+	const afterAttendancePending =
 		!!model.attendance?.checkedIn &&
 		!!model.current &&
 		model.savedReady &&
 		model.saved.length === 0;
-	const generationPrimary = !attendancePending && !firstSavePending;
+
 	const generationLabel = model.current ? "새 번호 만들기" : "번호 만들기";
 	const generationTicket = model.adSkipChoice("generation_continue");
 	const pendingAd = model.generationAdRequired ? model.pendingGeneration : null;
@@ -208,8 +209,42 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		model.current.round !== model.context.targetRound;
 	const theme = useTheme();
 	const insets = useSafeAreaInsets();
-	const { width } = useWindowDimensions();
-	const { tabBarHeight, presentOverlay, savedTarget } = useTabShell();
+	const { width, fontScale } = useWindowDimensions();
+	const { ux, uxCadence } = model;
+	const targetRound = model.context?.targetRound;
+	const hasTargetSave = model.saved.some((item) => item.round === targetRound);
+	const eligibleHome = model.savedReady && !!targetRound && !hasTargetSave;
+	const canEmphasizeSave =
+		eligibleHome &&
+		model.current?.round === targetRound &&
+		model.current?.id === model.publishedGenerationId;
+	const emphasizeSave = canEmphasizeSave && ux?.enabled("first_save");
+	const firstSavePending = !!(afterAttendancePending || emphasizeSave);
+	const generationPrimary =
+		!attendancePending &&
+		!firstSavePending &&
+		!(model.notificationPrompt && ux?.enabled("inline_notification"));
+	const compactHome =
+		model.savedReady && !!targetRound && ux?.enabled("compact_home");
+	const pairedActions =
+		compactHome &&
+		!!model.current &&
+		!model.saved.some((item) => item.generationId === model.current?.id) &&
+		!model.generationAdRequired &&
+		width >= 360 &&
+		fontScale <= 1.15;
+	const unreadFirst =
+		!ux?.active?.includes("unread_first") || ux.enabled("unread_first");
+	const inline = ux?.enabled("inline_notification");
+	const { tabBarHeight, presentOverlay, savedTarget, generatorScroll } =
+		useTabShell();
+	useLayoutEffect(() => {
+		if (tab !== "make" || !generatorScroll) return;
+		generatorScroll.current = scroll.current;
+		return () => {
+			generatorScroll.current = null;
+		};
+	}, [tab, generatorScroll]);
 	const [savedPage, setSavedPage] = useState(0);
 	const scroll = useRef<ScrollView>(null);
 	const [savedFilter, setSavedFilter] = useState<SavedFilter>("all");
@@ -230,6 +265,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		scroll.current?.scrollTo({ y: 0, animated: false });
 		setSavedFilter("all");
 		setSavedPage(0);
+		scroll.current?.scrollTo({ y: 0, animated: false });
 		if (savedTarget.entry === "notification")
 			trackProduct("notification_result_opened", "saved_deep_link");
 		// Consume the navigation target, preserving subsequent manual selection and Back history.
@@ -260,6 +296,16 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const savedPages = Math.max(1, Math.ceil(roundItems.length / 20));
 	const viewedResults = useRef(new Set<string>());
 	const measuredRounds = useRef(new Set<string>());
+	const [viewedSummary, setViewedSummary] = useState("");
+	const summaryKey = roundDraw
+		? `${resultFingerprint(roundDraw)}:${roundItems.map((v) => v.id).join(",")}`
+		: "";
+	const summaryFirst = !!roundDraw && ux?.enabled("summary_first");
+	const savedBanner = (
+		<Banner placement="saved" groupId={model.adConfig?.bannerGroups?.card} />
+	);
+	const canStartNext =
+		!!roundDraw && roundDraw.round + 1 === targetRound && !hasTargetSave;
 	const currentSavedPage = Math.min(savedPage, savedPages - 1);
 	const [{ panel, open: sheetOpen }, setSheet] = useState<{
 		panel: Panel;
@@ -325,6 +371,16 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const [pickMode, setPickMode] = useState<"fixed" | "excluded">("fixed");
 	const draftError = generationOptionsError(draft);
 	const [report, setReport] = useState<SavedCombination | null>(null);
+	useEffect(() => {
+		if (
+			visible &&
+			model.foreground &&
+			sheetOpen &&
+			panel === "report" &&
+			report
+		)
+			ux?.record("report_used");
+	}, [visible, model.foreground, sheetOpen, panel, report, ux]);
 	const ballSize = Math.min(
 		52,
 		Math.floor((Math.min(width, 640) - 40 - 30) / 6),
@@ -332,6 +388,51 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const [featureRequest, setFeatureRequest] = useState<FeatureRequest | null>(
 		null,
 	);
+	const activeContent =
+		visible &&
+		model.foreground &&
+		model.savedReady &&
+		!sheetOpen &&
+		!featureRequest &&
+		(!model.notificationPrompt || !!inline);
+	const eligibleAttendance =
+		!!model.attendance?.requiredGenerations && !model.attendance.checkedIn;
+	useLayoutEffect(() => {
+		if (!activeContent || !ux) return;
+		if (tab === "make") {
+			ux.expose("compact_home", targetRound, uxCadence, hasTargetSave);
+			if (model.returnAdEligible)
+				ux.expose("return_ad", targetRound, uxCadence);
+			if (canEmphasizeSave && !afterAttendancePending)
+				ux.expose("first_save", targetRound, uxCadence);
+			if (returnRound) ux.expose("unread_first", returnRound, uxCadence);
+			if (eligibleAttendance)
+				ux.expose("attendance_progress", targetRound, uxCadence);
+		}
+		if (
+			tab === "saved" &&
+			!savedTarget?.round &&
+			linkedRound !== savedRound &&
+			roundDraw
+		)
+			ux.expose("summary_first", roundDraw.round, uxCadence);
+	}, [
+		activeContent,
+		tab,
+		ux,
+		uxCadence,
+		hasTargetSave,
+		model.returnAdEligible,
+		canEmphasizeSave,
+		afterAttendancePending,
+		targetRound,
+		returnRound,
+		savedTarget?.round,
+		linkedRound,
+		savedRound,
+		roundDraw,
+		eligibleAttendance,
+	]);
 	const [reviewOpportunity, setReviewOpportunity] =
 		useState<ReviewSource | null>(null);
 	const reviewGuard = useRef<() => boolean>(() => false);
@@ -398,9 +499,10 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const openInsights = useCallback(
 		(round?: number) => {
 			if (sheetOpen) return;
-			navigateToInsights(navigation, tab, visibleRef.current, { round });
+			if (navigateToInsights(navigation, tab, visibleRef.current, { round }))
+				ux?.record("insights_opened");
 		},
-		[navigation, tab, sheetOpen],
+		[navigation, tab, sheetOpen, ux],
 	);
 	const launchNumberInsights = (
 		round: number,
@@ -443,6 +545,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	};
 	const openGeneratedNumberInsights = (round: number, number: number) =>
 		openNumberInsights(round, number, "generated");
+	const pendingConsent = useRef(false);
 	const onSheetExited = () => {
 		if (!mounted.current) return;
 		setSheet((current) =>
@@ -452,6 +555,11 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		pendingNumber.current = null;
 		if (pending)
 			launchNumberInsights(pending.round, pending.number, pending.source);
+		if (pendingConsent.current) {
+			pendingConsent.current = false;
+			if (visibleRef.current && model.foreground)
+				void model.notifications(true);
+		}
 	};
 	const hasOptions =
 		options.fixed.length > 0 ||
@@ -531,7 +639,10 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const saveGeneration = async (item: Generation) => {
 		setSavingGenerationId(item.id);
 		try {
-			const saved = await model.save(item);
+			const saved = await model.save(
+				item,
+				sheetOpen && panel === "recent" ? "recent" : "generator",
+			);
 			if (saved && mounted.current) setReviewOpportunity("save");
 		} finally {
 			setSavingGenerationId(null);
@@ -615,6 +726,34 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			</ActionImpression>
 		);
 	};
+	const viewedPrompt = useRef(false);
+	const inlineViewed = useCallback(() => {
+		if (viewedPrompt.current) return;
+		viewedPrompt.current = true;
+		trackProduct("notification_prompt_viewed", "inline");
+	}, []);
+	const currentSaved =
+		!!model.current &&
+		model.saved.some((item) => item.generationId === model.current?.id);
+	const inlinePrompt =
+		inline &&
+		model.notificationPrompt &&
+		!model.busy &&
+		visible &&
+		model.foreground &&
+		!featureRequest ? (
+			<InlineResultNotification
+				onViewed={inlineViewed}
+				onChoice={(accept) => {
+					model.dismissNotificationPrompt();
+					if (!accept) return;
+					if (sheetOpen) {
+						pendingConsent.current = true;
+						setPanel(null);
+					} else void model.notifications(true);
+				}}
+			/>
+		) : null;
 	useEffect(() => {
 		if (!model.notice || !visible) return;
 		const timer = setTimeout(model.clearNotice, 5500);
@@ -680,7 +819,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			</Text>
 		</View>
 	);
-	const resultSummary =
+	const resultDetails =
 		summary && roundDraw ? (
 			<ImpressionArea
 				observationKey={
@@ -719,11 +858,20 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 							String(roundDraw.round),
 						);
 					}
+					ux?.record("result_viewed", roundDraw.round);
+					if (canStartNext) {
+						ux?.expose("next_round", targetRound, uxCadence);
+						setViewedSummary(summaryKey);
+					}
 					const fingerprint = resultFingerprint(roundDraw);
 					if (!viewedResults.current.has(fingerprint)) {
 						viewedResults.current.add(fingerprint);
 						trackProduct("saved_results_viewed");
-						setReviewOpportunity("results");
+						if (
+							!canStartNext ||
+							!(ux?.active?.includes("next_round") || ux?.enabled("next_round"))
+						)
+							setReviewOpportunity("results");
 					}
 					void model.markResultsViewed?.(roundDraw.round);
 				}}
@@ -745,7 +893,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			</ImpressionArea>
 		) : null;
 	const showLinkedSummary =
-		model.savedReady && linkedRound === savedRound && !!resultSummary;
+		model.savedReady && linkedRound === savedRound && !!resultDetails;
 	const resultSource = tab === "live" ? "live" : "generator";
 	const resultKey = returnRound
 		? resultFingerprint(model.results[returnRound])
@@ -817,6 +965,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 								resultFlow?.track("results_prompt_viewed", resultSource);
 								resultFlow?.track("results_prompt_clicked", resultSource);
 								trackProduct("results_return_opened", resultSource);
+								ux?.record("result_opened", returnRound);
 							}
 						}}
 					>
@@ -826,6 +975,55 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			</ImpressionArea>
 		) : null;
 	const openSettings = () => setPanel("settings");
+	const resultSummary = resultDetails ? (
+		<View style={{ gap: 12 }}>
+			{resultDetails}
+			{canStartNext &&
+			viewedSummary === summaryKey &&
+			ux?.enabled("next_round") ? (
+				<Button
+					display="full"
+					size="medium"
+					onPress={() => {
+						if (navigateToTab(navigation, tab, "make", visible)) {
+							generatorScroll?.current?.scrollTo({ y: 0, animated: false });
+							ux.record("next_opened", targetRound);
+						}
+					}}
+				>
+					다음 회차 번호 만들러 가기
+				</Button>
+			) : null}
+		</View>
+	) : null;
+	const linkedFallback =
+		linkedRound !== null &&
+		model.savedReady &&
+		!rounds.includes(linkedRound) ? (
+			<Button
+				style="weak"
+				size="medium"
+				onPress={() =>
+					navigateToGenerationResults(navigation, tab, visible, {
+						round: linkedRound,
+					})
+				}
+			>
+				{linkedRound}회 공개 결과 보기
+			</Button>
+		) : null;
+	const saveFirstLayout =
+		!!model.current && !viewingPreviousRound && ux?.enabled("first_save");
+	const attendanceAction = attendancePending ? (
+		<GeneratorAttendanceEntry
+			compact={ux?.enabled("attendance_progress")}
+			primary={!emphasizeSave && !inlinePrompt}
+			attendance={model.attendance}
+			active={visible && !sheetOpen && model.foreground}
+			disabled={!!model.busy || !model.user}
+			onPress={checkInFromGenerator}
+		/>
+	) : null;
 	const generateDraft = async () => {
 		if (draftError) return;
 		const requested = draft;
@@ -838,7 +1036,10 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const askRemove = (item: SavedCombination) =>
 		Alert.alert(
 			"번호를 삭제할까요?",
-			"보관함에서 삭제해도 공개 생성 내역은 유지돼요.",
+			model.attendance?.watchedResultRounds?.includes(item.round) &&
+				model.saved.filter((row) => row.round === item.round).length === 1
+				? "공개 생성 내역과 결과 알림은 유지돼요. 이 회차 알림은 보관함에서 따로 취소할 수 있어요."
+				: "보관함에서 삭제해도 공개 생성 내역은 유지돼요.",
 			[
 				{ text: "취소", style: "cancel" },
 				{
@@ -918,33 +1119,48 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 									<View style={[s.section, s.firstSection]}>
 										{actionMessage("make")}
 										{actionMessage("saved")}
-										{resultPrompt}
-										<View style={s.row}>
-											<Text style={[s.eyebrow, { color: theme.blue }]}>
-												{model.context
-													? viewingPreviousRound
-														? `${model.current?.round}회 생성한 번호`
-														: `${model.context.targetRound}회 번호 만들기`
-													: "이번 주 번호 만들기"}
+										{unreadFirst ? resultPrompt : null}
+										{compactHome ? (
+											<Text
+												accessibilityRole="header"
+												style={[s.sectionTitle, text]}
+											>
+												{viewingPreviousRound
+													? `${model.current?.round}회 · 이전 기록`
+													: model.context
+														? `${model.context.targetRound}회 · ${dateLabel(model.context.drawsAt)} 추첨`
+														: "이번 주 번호"}
 											</Text>
-											<Text style={[s.caption, muted]}>
-												{model.context
-													? viewingPreviousRound
-														? "이전 회차 기록"
-														: `${dateLabel(model.context.drawsAt)} 추첨`
-													: "회차 확인 중"}
-											</Text>
-										</View>
-										{headline(
-											viewingPreviousRound
-												? "다시 보는 내 번호"
-												: "이번 주, 내 번호는?",
-											!model.current &&
-												model.attendance &&
-												!model.attendance.checkedIn &&
-												!attendancePending
-												? attendanceInstruction(model.attendance)
-												: "번호를 만들고 마음에 드는 조합을 보관하세요.",
+										) : (
+											<>
+												<View style={s.row}>
+													<Text style={[s.eyebrow, { color: theme.blue }]}>
+														{model.context
+															? viewingPreviousRound
+																? `${model.current?.round}회 생성한 번호`
+																: `${model.context.targetRound}회 번호 만들기`
+															: "이번 주 번호 만들기"}
+													</Text>
+													<Text style={[s.caption, muted]}>
+														{model.context
+															? viewingPreviousRound
+																? "이전 회차 기록"
+																: `${dateLabel(model.context.drawsAt)} 추첨`
+															: "회차 확인 중"}
+													</Text>
+												</View>
+												{headline(
+													viewingPreviousRound
+														? "다시 보는 내 번호"
+														: "이번 주, 내 번호는?",
+													!model.current &&
+														model.attendance &&
+														!model.attendance.checkedIn &&
+														!attendancePending
+														? attendanceInstruction(model.attendance)
+														: "번호를 만들고 마음에 드는 조합을 보관하세요.",
+												)}
+											</>
 										)}
 										<View style={{ paddingTop: 20, paddingBottom: 20 }}>
 											<Balls
@@ -965,193 +1181,212 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 												style={{ paddingVertical: 10 }}
 											>
 												<Text style={[s.caption, { color: theme.blue }]}>
-													최근 번호가 {RECENT_LIMIT}개예요. 새 번호를 만들면
-													가장 오래된 미보관 번호가 사라져요. 먼저 보관하기 ›
+													다음 생성 시 가장 오래된 번호가 사라져요. 먼저
+													보관하기 ›
 												</Text>
 											</Pressable>
 										) : null}
-										{attendancePending ? (
-											<GeneratorAttendanceEntry
-												primary
-												attendance={model.attendance}
-												active={visible && !sheetOpen && model.foreground}
-												disabled={!!model.busy || !model.user}
-												onPress={checkInFromGenerator}
-											/>
+										{compactHome && canEmphasizeSave ? (
+											<Text
+												style={[
+													s.description,
+													muted,
+													{ textAlign: "center", marginBottom: 12 },
+												]}
+											>
+												보관하면 추첨 후 결과를 볼 수 있어요
+											</Text>
 										) : null}
-										{firstSavePending && model.current ? (
+										{!saveFirstLayout ? attendanceAction : null}
+										{firstSavePending && model.current && !pairedActions ? (
 											<View style={{ marginBottom: 10 }}>
 												{saveButton(model.current)}
 											</View>
 										) : null}
-										<JourneyImpression
-											active={
-												visible &&
-												!sheetOpen &&
-												model.foreground &&
-												model.generationReady &&
-												!pendingAd
-											}
-											impressionKey={`${model.attendance?.day}:generator`}
-											event="generation_cta_viewed"
-										>
-											<ActionImpression
-												scope={actionTelemetry}
-												action="generation_cta"
-												source="generator"
-												impressionKey={
-													copyArm
-														? `first:${copyArm}`
-														: String(model.current?.id ?? "first")
-												}
-												onExposure={() => {
-													if (copyArm)
-														copyFlow?.track(
-															"first_generation_copy_viewed",
-															copyArm,
-														);
-												}}
-												bottomInset={tabBarHeight + insets.bottom}
-												active={
-													visible &&
-													!sheetOpen &&
-													model.foreground &&
-													!generationDisabled
-												}
-											>
-												{(trackClick) => (
-													<AdCtaImpression
-														enabled={model.generationAdRequired && !pendingAd}
-														policy={adPolicyLabel(
-															model.adConfig?.generationAdPolicy,
-														)}
-													>
-														{(runAttempt) => (
-															<Button
-																display="full"
-																style={generationPrimary ? "fill" : "weak"}
-																loading={model.busy === "generate"}
-																disabled={generationDisabled}
-																accessibilityLabel={
-																	generationPreparing
-																		? "번호 만들기 준비 중"
-																		: undefined
-																}
-																onPress={() => {
-																	trackClick();
-																	if (copyArm)
-																		copyFlow?.track(
-																			"first_generation_copy_clicked",
-																			copyArm,
-																		);
-																	void runAttempt((adFlow) =>
-																		model.generate(
-																			hasOptions ? options : EMPTY_OPTIONS,
-																			model.generationAdRequired,
-																			adFlow,
-																			() => visibleRef.current,
-																			false,
-																			consumeChoice(),
-																		),
-																	);
-																}}
-															>
-																{generationPreparing ? (
-																	<span
-																		style={{
-																			display: "inline-flex",
-																			alignItems: "center",
-																			gap: 8,
-																		}}
-																	>
-																		<span aria-hidden="true">
-																			<ActivityIndicator
-																				animating={!model.reducedMotion}
-																				size={16}
-																				color="currentColor"
-																			/>
-																		</span>
-																		준비 중…
-																	</span>
-																) : !model.generationReady ? (
-																	"연결 확인 필요"
-																) : pendingAd ? (
-																	"이전 광고 처리 중"
-																) : model.generationAdRequired ? (
-																	"광고 보고 계속 만들기"
-																) : copyArm === "six_numbers" ? (
-																	"내 번호 6개 만들기"
-																) : (
-																	generationLabel
-																)}
-															</Button>
-														)}
-													</AdCtaImpression>
-												)}
-											</ActionImpression>
-										</JourneyImpression>
-										{pendingAd ? (
-											<GenerationAdWaitNotice
-												wait={pendingAd}
-												onCheck={() => void model.checkPendingGeneration()}
-											/>
-										) : null}
-										{!pendingAd &&
-										model.generationAdRequired &&
-										generationTicket.showTicket ? (
-											<View style={{ marginTop: 10 }}>
-												<Button
-													display="full"
-													style="weak"
-													disabled={
-														!!model.busy ||
-														model.generationCooling ||
-														!model.user ||
-														!model.generationReady ||
-														!generationTicket.ticketEnabled
-													}
-													onPress={() =>
-														void model.generate(
-															hasOptions ? options : EMPTY_OPTIONS,
-															false,
-															undefined,
-															() => visibleRef.current,
-															true,
-															consumeChoice(),
-														)
-													}
-												>
-													{adSkipLabel(generationTicket, "만들기")}
-												</Button>
-											</View>
-										) : null}
-										{model.generationAdRequired &&
-										hasAdFreeOffer(model.adFree) ? (
-											<View style={{ marginTop: 8 }}>
-												<AdFreeLink
-													entryPoint="generator_ad"
-													price={model.adFree.price}
-													bottomInset={tabBarHeight + insets.bottom}
+										<View style={pairedActions ? s.pairedActions : undefined}>
+											<View style={pairedActions ? { flex: 1 } : undefined}>
+												<JourneyImpression
 													active={
 														visible &&
 														!sheetOpen &&
-														!featureRequest &&
-														!model.notificationPrompt &&
-														!model.busy &&
-														model.foreground
+														model.foreground &&
+														model.generationReady &&
+														!pendingAd
 													}
-													measure={model.adConfig?.purchaseLinkMetrics === true}
-													onOpen={() => openAdFree("generator_ad")}
-												/>
+													impressionKey={`${model.attendance?.day}:generator`}
+													event="generation_cta_viewed"
+												>
+													<ActionImpression
+														scope={actionTelemetry}
+														action="generation_cta"
+														source="generator"
+														impressionKey={
+															copyArm
+																? `first:${copyArm}`
+																: String(model.current?.id ?? "first")
+														}
+														onExposure={() => {
+															if (copyArm)
+																copyFlow?.track(
+																	"first_generation_copy_viewed",
+																	copyArm,
+																);
+														}}
+														bottomInset={tabBarHeight + insets.bottom}
+														active={
+															visible &&
+															!sheetOpen &&
+															model.foreground &&
+															!generationDisabled
+														}
+													>
+														{(trackClick) => (
+															<AdCtaImpression
+																enabled={
+																	model.generationAdRequired && !pendingAd
+																}
+																policy={adPolicyLabel(
+																	model.adConfig?.generationAdPolicy,
+																)}
+															>
+																{(runAttempt) => (
+																	<Button
+																		display="full"
+																		style={generationPrimary ? "fill" : "weak"}
+																		loading={model.busy === "generate"}
+																		disabled={generationDisabled}
+																		accessibilityLabel={
+																			generationPreparing
+																				? "번호 만들기 준비 중"
+																				: undefined
+																		}
+																		onPress={() => {
+																			trackClick();
+																			if (copyArm)
+																				copyFlow?.track(
+																					"first_generation_copy_clicked",
+																					copyArm,
+																				);
+																			void runAttempt((adFlow) =>
+																				model.generate(
+																					hasOptions ? options : EMPTY_OPTIONS,
+																					model.generationAdRequired,
+																					adFlow,
+																					() => visibleRef.current,
+																					false,
+																					consumeChoice(),
+																				),
+																			);
+																		}}
+																	>
+																		{generationPreparing ? (
+																			<span
+																				style={{
+																					display: "inline-flex",
+																					alignItems: "center",
+																					gap: 8,
+																				}}
+																			>
+																				<span aria-hidden="true">
+																					<ActivityIndicator
+																						animating={!model.reducedMotion}
+																						size={16}
+																						color="currentColor"
+																					/>
+																				</span>
+																				준비 중…
+																			</span>
+																		) : !model.generationReady ? (
+																			"연결 확인 필요"
+																		) : pendingAd ? (
+																			"이전 광고 처리 중"
+																		) : model.generationAdRequired ? (
+																			"광고 보고 계속 만들기"
+																		) : copyArm === "six_numbers" ? (
+																			"내 번호 6개 만들기"
+																		) : (
+																			generationLabel
+																		)}
+																	</Button>
+																)}
+															</AdCtaImpression>
+														)}
+													</ActionImpression>
+												</JourneyImpression>
+												{pendingAd ? (
+													<GenerationAdWaitNotice
+														wait={pendingAd}
+														onCheck={() => void model.checkPendingGeneration()}
+													/>
+												) : null}
+												{!pendingAd &&
+												model.generationAdRequired &&
+												generationTicket.showTicket ? (
+													<View style={{ marginTop: 10 }}>
+														<Button
+															display="full"
+															style="weak"
+															disabled={
+																!!model.busy ||
+																model.generationCooling ||
+																!model.user ||
+																!model.generationReady ||
+																!generationTicket.ticketEnabled
+															}
+															onPress={() =>
+																void model.generate(
+																	hasOptions ? options : EMPTY_OPTIONS,
+																	false,
+																	undefined,
+																	() => visibleRef.current,
+																	true,
+																	consumeChoice(),
+																)
+															}
+														>
+															{adSkipLabel(generationTicket, "만들기")}
+														</Button>
+													</View>
+												) : null}
+												{model.generationAdRequired &&
+												hasAdFreeOffer(model.adFree) ? (
+													<View style={{ marginTop: 8 }}>
+														<AdFreeLink
+															entryPoint="generator_ad"
+															price={model.adFree.price}
+															bottomInset={tabBarHeight + insets.bottom}
+															active={
+																visible &&
+																!sheetOpen &&
+																!featureRequest &&
+																!model.notificationPrompt &&
+																!model.busy &&
+																model.foreground
+															}
+															measure={
+																model.adConfig?.purchaseLinkMetrics === true
+															}
+															onOpen={() => openAdFree("generator_ad")}
+														/>
+													</View>
+												) : null}
 											</View>
-										) : null}
-										{model.current && !firstSavePending ? (
+											{pairedActions && model.current ? (
+												<View style={{ flex: 1 }}>
+													{saveButton(model.current)}
+												</View>
+											) : null}
+										</View>
+										{model.current && !firstSavePending && !pairedActions ? (
 											<View style={{ marginTop: 10 }}>
 												{saveButton(model.current)}
+												{inlinePrompt}
 											</View>
 										) : null}
+										{saveFirstLayout ? attendanceAction : null}
 										{!attendancePending ? (
 											<GeneratorAttendanceEntry
+												compact={ux?.enabled("attendance_progress")}
 												attendance={model.attendance}
 												active={visible && !sheetOpen && model.foreground}
 												onPress={() => setPanel("attendance")}
@@ -1160,10 +1395,12 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 										{model.generationAdRequired && !pendingAd ? (
 											<Text style={[s.caption, muted, { marginTop: 8 }]}>
 												{generationTicket.showTicket
-													? "광고 한 번을 보거나 스킵권 1장을 사용하면 다시 여러 번 번호를 만들 수 있어요."
-													: "광고 한 번을 완료하면 다시 여러 번 번호를 만들 수 있어요."}
+													? "광고 1회 또는 스킵권 1장으로 여러 번 만들 수 있어요."
+													: "광고 1회를 완료하면 여러 번 만들 수 있어요."}
 											</Text>
 										) : null}
+										{!sheetOpen && !currentSaved ? inlinePrompt : null}
+										{!unreadFirst ? resultPrompt : null}
 										<View style={s.secondaryActions}>
 											<View style={s.customAction}>
 												<Button
@@ -1174,7 +1411,10 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 													onPress={() => {
 														model.clearError();
 														setDraft(options);
-														accessFeature("custom", () => setPanel("custom"));
+														accessFeature("custom", () => {
+															ux?.record("custom_opened");
+															setPanel("custom");
+														});
 													}}
 												>
 													{hasOptions
@@ -1190,7 +1430,22 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 													style={s.secondaryLink}
 												>
 													<Text style={[s.caption, muted]}>
-														최근 번호 {model.recent.length}개 ›
+														{compactHome ? "최근" : "최근 번호"}{" "}
+														{model.recent.length}개 ›
+													</Text>
+												</Pressable>
+											) : null}
+											{compactHome ? (
+												<Pressable
+													accessibilityRole="button"
+													accessibilityLabel="생성 통계 보기"
+													style={s.secondaryLink}
+													onPress={() =>
+														openInsights(model.current?.round ?? targetRound)
+													}
+												>
+													<Text style={[s.body, { color: theme.blue }]}>
+														생성 통계 ›
 													</Text>
 												</Pressable>
 											) : null}
@@ -1222,17 +1477,19 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 													.join(" / ")}
 											</Text>
 										) : null}
-										<GenerationInsightPreview
-											key={model.current?.id ?? "overview"}
-											generation={model.current}
-											feed={model.feed}
-											round={model.context?.targetRound}
-											published={
-												!!model.current &&
-												model.current.id === model.publishedGenerationId
-											}
-											onInsights={(round) => openInsights(round)}
-										/>
+										{!compactHome ? (
+											<GenerationInsightPreview
+												key={model.current?.id ?? "overview"}
+												generation={model.current}
+												feed={model.feed}
+												round={model.context?.targetRound}
+												published={
+													!!model.current &&
+													model.current.id === model.publishedGenerationId
+												}
+												onInsights={(round) => openInsights(round)}
+											/>
+										) : null}
 										{LOCAL_PREVIEW ? (
 											<View style={{ marginBottom: 8 }}>
 												<Button
@@ -1271,9 +1528,6 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											<Text style={[s.total, text]}>
 												{(model.feed?.totalGenerations ?? 0).toLocaleString()}
 												<Text style={[s.body, muted]}> 조합</Text>
-											</Text>
-											<Text style={[s.caption, muted]}>
-												이번 회차에 쌓인 번호예요.
 											</Text>
 										</View>
 										{model.feed?.generations.length ? (
@@ -1355,9 +1609,6 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 								</>
 							) : (
 								<View style={[s.section, s.firstSection]}>
-									<Text style={[s.eyebrow, { color: theme.blue }]}>
-										기기에 저장한 번호
-									</Text>
 									{headline(
 										"보관함",
 										`${model.saved.length.toLocaleString()} / ${SAVED_LIMIT.toLocaleString()}개 보관${model.savedReady && unreadRounds.length ? ` · 새 결과 ${unreadRounds.length}개 회차` : ""}`,
@@ -1371,7 +1622,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											style={s.settings}
 										/>,
 									)}
-									{showLinkedSummary ? (
+									{showLinkedSummary || (summaryFirst && model.savedReady) ? (
 										<View
 											style={{
 												marginVertical: 12,
@@ -1405,10 +1656,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 										<View style={[s.row, { paddingVertical: 16 }]}>
 											<View style={{ flex: 1, paddingRight: 12 }}>
 												<Text style={[s.body, text]}>
-													결과가 나오면 알려주기
-												</Text>
-												<Text style={[s.caption, muted]}>
-													보관한 회차의 결과 알림
+													보관한 회차 결과 알림
 												</Text>
 											</View>
 											<Switch
@@ -1420,10 +1668,41 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 											/>
 										</View>
 									) : null}
-									<Banner
-										placement="saved"
-										groupId={model.adConfig?.bannerGroups?.card}
-									/>
+									{model.missingWatches?.map((round) => (
+										<Button
+											key={round}
+											style="weak"
+											size="medium"
+											disabled={!!model.busy}
+											onPress={() => void model.retryWatch(round)}
+										>
+											{round}회 알림 다시 연결
+										</Button>
+									))}
+									{model.orphanWatches?.map((round) => (
+										<Button
+											key={round}
+											style="weak"
+											type="dark"
+											size="medium"
+											disabled={!!model.busy}
+											onPress={() =>
+												Alert.alert(
+													`${round}회 알림을 취소할까요?`,
+													"다른 기기에서도 이 회차 알림이 취소돼요. 번호를 새로 보관하면 다시 신청돼요.",
+													[
+														{ text: "유지", style: "cancel" },
+														{
+															text: "알림 취소",
+															onPress: () => void model.cancelWatch(round),
+														},
+													],
+												)
+											}
+										>
+											{round}회 알림 취소
+										</Button>
+									))}
 									{actionMessage("saved")}
 									{model.savedReady && model.saved.length > 0 ? (
 										<View style={{ gap: 12, marginVertical: 20 }}>
@@ -1481,8 +1760,9 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 													</Button>
 												))}
 											</ScrollView>
+											{savedBanner}
 											{resultSummary ? (
-												showLinkedSummary ? null : (
+												showLinkedSummary || summaryFirst ? null : (
 													resultSummary
 												)
 											) : savedRound ? (
@@ -1509,6 +1789,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 														: "회차 정보를 확인하고 있어요."}
 												</Text>
 											)}
+											{linkedFallback}
 										</View>
 									) : null}
 									{!model.savedReady ? (
@@ -1529,21 +1810,14 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 													? `${linkedRound}회 번호가 이 기기에 없어요`
 													: "아직 보관한 번호가 없어요"}
 											</Text>
-											<Text
-												style={[
-													s.description,
-													muted,
-													{ marginTop: 8, marginBottom: 24 },
-												]}
-											>
-												번호를 만든 뒤 ‘이 번호 보관하기’를 눌러 주세요.
-											</Text>
+											{linkedFallback}
 											<Button
 												display="full"
 												onPress={() => navigateTab("make")}
 											>
-												첫 번호 만들러 가기
+												번호 만들러 가기
 											</Button>
+											{savedBanner}
 										</View>
 									) : (
 										roundItems
@@ -1703,6 +1977,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 			) : null}
 
 			<FeatureAccessPrompt
+				experiment={model}
 				request={visible ? featureRequest : null}
 				entryPoint={tab === "make" ? "generator" : tab}
 				continueFeature={async (feature, flow) => {
@@ -1795,8 +2070,7 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 					{panel === "recent" ? (
 						<View style={{ gap: 16 }}>
 							<Text style={[s.caption, muted]}>
-								앱을 이용하는 동안 최근 {RECENT_LIMIT}개를 임시로 기억해요.
-								남겨두고 싶은 번호는 아래에서 보관해 주세요.
+								앱을 닫기 전까지 최근 {RECENT_LIMIT}개만 보여드려요.
 							</Text>
 							{model.recent.map((item) => (
 								<View
@@ -1820,12 +2094,20 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 										}
 									/>
 									{saveButton(item, "recent")}
+									{sheetOpen && item.id === model.promptGenerationId
+										? inlinePrompt
+										: null}
 									{model.savedReady ? (
 										<SavedCombinationComparison
 											generation={item}
 											saved={model.saved}
 											compact
-											onExplore={(action) => accessFeature("report", action)}
+											onExplore={(action) =>
+												accessFeature("report", () => {
+													action();
+													ux?.record("report_used");
+												})
+											}
 											onNumberPress={openNumberInsights}
 										/>
 									) : null}
@@ -2042,6 +2324,9 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 								model.current ? (
 									<View style={{ gap: 10 }}>
 										{saveButton(model.current, "attendance")}
+										{sheetOpen && model.current.id === model.promptGenerationId
+											? inlinePrompt
+											: null}
 										{model.attendance?.checkedIn ? (
 											<ActionImpression
 												scope={actionTelemetry}
@@ -2274,6 +2559,8 @@ const s = StyleSheet.create({
 	headingRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 	headingTitle: { flex: 1 },
 	firstSection: { paddingTop: 16 },
+	pairedActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+	unread: { padding: 16, borderRadius: 16, gap: 12, marginVertical: 14 },
 	savedConfirmation: {
 		minHeight: 52,
 		gap: 4,

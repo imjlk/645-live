@@ -1,18 +1,50 @@
 <script lang="ts">
+import { parseUxWeek, type RoundContext, weekBoundary } from "@645/lotto-core";
 import {
+	entryVariant,
 	MINIAPP_NAME,
 	MINIAPP_SHARE_URL,
 	observeMiniappEntry,
 	recordMiniappEntry,
 } from "$lib/utils/miniapp-entry";
 
-let { placement }: { placement: "home" | "generator" } = $props();
+let {
+	placement,
+	context,
+}: {
+	placement: "home" | "generator";
+	context?: RoundContext | null;
+} = $props();
+const plan = $derived(parseUxWeek(context?.uxWeek));
+let variant = $state("");
+const benefit = $derived(
+	variant === "shipped" ||
+		(plan?.mode === "split" && variant.endsWith(".treatment")),
+);
+$effect(() => {
+	const at = context?.serverTime ?? Date.now();
+	const offset = at - Date.now();
+	let timer: ReturnType<typeof setTimeout>;
+	function refresh() {
+		const time = Date.now() + offset;
+		variant = entryVariant(plan, time);
+		const boundary = weekBoundary(plan, time);
+		if (boundary !== null) {
+			timer = setTimeout(
+				refresh,
+				Math.min(86_400_000, Math.max(1, boundary - time)),
+			);
+		}
+	}
+	refresh();
+	return () => clearTimeout(timer);
+});
 function record(action: string) {
-	recordMiniappEntry("miniapp_entry_clicked", placement, action);
+	recordMiniappEntry("miniapp_entry_clicked", placement, action, variant);
 }
 </script>
 
-<aside {@attach (element) => observeMiniappEntry(element, placement)} class="miniapp-banner" aria-label="645 번호 생성기 토스 미니앱 안내">
+<aside {@attach (element) => observeMiniappEntry(element, placement, variant)} class="miniapp-banner" aria-label="645 번호 생성기 토스 미니앱 안내">
 	<div class="miniapp-main">
 		<img
 			src="https://static.toss.im/appsintoss/17003/79197a95-3997-48e5-9206-aae1c17705ee.png"
@@ -24,8 +56,8 @@ function record(action: string) {
 		/>
 		<div class="miniapp-copy">
 			<p class="miniapp-label">{MINIAPP_NAME} · 토스 미니앱</p>
-			<h2>번호 만들기, 토스에서도 간편하게</h2>
-			<p class="miniapp-description">번호 보관·추첨 통계·출석을 한곳에서 이용하세요.</p>
+			<h2>{benefit ? "추첨 후 내 번호와 바로 비교해요" : "번호 만들기, 토스에서도 간편하게"}</h2>
+			<p class="miniapp-description">{benefit ? "토스에서 새로 만든 번호를 보관해 보세요." : "번호 보관·추첨 통계·출석을 한곳에서 이용하세요."}</p>
 		</div>
 	</div>
 	<div class="miniapp-actions">

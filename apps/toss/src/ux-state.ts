@@ -57,10 +57,18 @@ export function savedRounds(
 }
 export function savedSummary(items: SavedCombination[], draw: Draw) {
 	const rankCounts = [0, 0, 0, 0, 0, 0];
-	for (const item of items)
-		if (item.round === draw.round)
-			rankCounts[compareDraw(item.numbers, draw).rank ?? 0]++;
-	return { total: rankCounts.reduce((a, b) => a + b, 0), rankCounts };
+	let bestMatches = 0;
+	for (const item of items) {
+		if (item.round !== draw.round) continue;
+		const result = compareDraw(item.numbers, draw);
+		bestMatches = Math.max(bestMatches, result.matches.length);
+		rankCounts[result.rank ?? 0]++;
+	}
+	return {
+		total: rankCounts.reduce((a, b) => a + b, 0),
+		rankCounts,
+		bestMatches,
+	};
 }
 export function actionArea(name: string) {
 	if (name === "feature-ad") return "feature";

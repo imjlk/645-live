@@ -31,6 +31,8 @@ try {
 		["none", 100],
 		["lost_request", 130],
 		["lost_response", 160],
+		["first_save", 100],
+		["first_save", 160],
 	]) {
 		const page = await browser.newPage({
 			viewport: { width: 390, height: 844 },
@@ -87,15 +89,19 @@ try {
 				),
 			});
 		});
-		await page.goto(api.origin);
+		const preview = recovery === "first_save";
+		await page.goto(preview ? `${api.origin}/?uxPreview=all` : api.origin);
 		const generate = page.getByRole("button", {
 			name: /^(번호 만들기|내 번호 6개 만들기)$/,
 		});
 		await generate.waitFor();
-		await page
-			.getByText("오늘 번호를 한 번 만들면 출석할 수 있어요.", { exact: true })
-			.first()
-			.waitFor();
+		if (!preview)
+			await page
+				.getByText("오늘 번호를 한 번 만들면 출석할 수 있어요.", {
+					exact: true,
+				})
+				.first()
+				.waitFor();
 		const primaryColor = await labelColor(generate);
 		await screenshot("entry");
 		await generate.click();
@@ -103,6 +109,45 @@ try {
 			name: "오늘 출석하기",
 			exact: true,
 		});
+		if (preview) {
+			await attendanceEntry.waitFor();
+			const saveAction = page.getByRole("button", { name: /보관하기$/ });
+			await saveAction.waitFor();
+			assert.equal(await labelColor(saveAction), primaryColor);
+			assert.notEqual(await labelColor(attendanceEntry), primaryColor);
+			assert.equal(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth > innerWidth,
+				),
+				false,
+			);
+			await screenshot("priority");
+			await saveAction.click();
+			await page
+				.getByText(/^✓ 보관 완료 · .*추첨 후 보관함에서 확인$/)
+				.waitFor();
+			// Let TDS finish the weak-to-primary color transition after the save.
+			await page.waitForFunction(
+				({ el, color }) => {
+					const label =
+						[...el.querySelectorAll("*")].find(
+							(n) =>
+								n.childElementCount === 0 && n.textContent === el.textContent,
+						) ?? el;
+					return getComputedStyle(label).color === color;
+				},
+				{ el: await attendanceEntry.elementHandle(), color: primaryColor },
+				{ timeout: 5000 },
+			);
+			assert.equal(await labelColor(attendanceEntry), primaryColor);
+			assert.deepEqual(errors, []);
+			assert.equal(checkInRequests.length, 0);
+			await page.close();
+			console.log(
+				`First save treatment kept attendance optional at ${fontScale}%`,
+			);
+			continue;
+		}
 		await page
 			.getByText("번호 완성! 오늘 출석도 잊지 마세요", { exact: true })
 			.waitFor();

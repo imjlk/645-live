@@ -48,6 +48,7 @@ test("published rounds stay in result view while their draw loads or fails", () 
 	expect(savedRounds(items, {}, "waiting", 100)).toEqual([101]);
 	expect(savedSummary(items, draw)).toEqual({
 		total: 3,
+		bestMatches: 5,
 		rankCounts: [0, 0, 1, 1, 0, 1],
 	});
 });

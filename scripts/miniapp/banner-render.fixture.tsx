@@ -56,11 +56,12 @@ const metrics: string[] = [];
 const flows: string[] = [];
 let onImpression = () => {};
 let onViewport = (_inView: boolean, _ratio: number) => {};
+type Fill = { adMetadata: { requestId: string } };
 let props = {
 	variant: "",
 	adGroupId: "",
-	onAdRendered: () => {},
-	onAdImpression: () => {},
+	onAdRendered: (_fill?: Fill) => {},
+	onAdImpression: (_fill?: Fill) => {},
 	onNoFill: () => {},
 	onAdViewable: () => {},
 	onAdClicked: () => {},
@@ -168,8 +169,10 @@ expect(mounts).toBe(0);
 await act(async () => onViewport(true, 0.5));
 expect(props.variant).toBe("card");
 // Filled ads exercise the delayed path absent from no-fill-only checks.
+const firstFill = { adMetadata: { requestId: "sdk-private-one" } };
+const secondFill = { adMetadata: { requestId: "sdk-private-two" } };
 await act(async () => {
-	props.onAdRendered();
+	props.onAdRendered(firstFill);
 });
 expect(tree().toJSON()).not.toBeNull();
 expect(metrics).toEqual([
@@ -188,11 +191,22 @@ expect(metrics).toEqual([
 	"banner_viewable",
 ]);
 await act(async () => {
-	props.onAdImpression();
-	props.onAdImpression();
+	props.onAdImpression(firstFill);
+	props.onAdImpression(firstFill);
 });
 expect(metrics.at(-1)).toBe("banner_impression");
 expect(metrics.filter((m) => m === "banner_impression")).toHaveLength(1);
+const firstFillFlow = flows.at(-1);
+await act(async () => {
+	props.onAdRendered(secondFill);
+	props.onAdImpression(secondFill);
+	props.onAdImpression(secondFill);
+	props.onAdImpression(firstFill);
+});
+expect(metrics.filter((m) => m === "banner_impression")).toHaveLength(2);
+expect(metrics.filter((m) => m === "banner_rendered")).toHaveLength(2);
+expect(flows.at(-1)).not.toBe(firstFillFlow);
+expect(JSON.stringify(flows)).not.toContain("sdk-private");
 const mountedBeforeScroll = mounts;
 await act(async () => {
 	onViewport(false, 0);

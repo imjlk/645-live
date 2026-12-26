@@ -32,9 +32,11 @@ mock.module("../../apps/toss/src/web/primitives", () => ({
 	},
 }));
 mock.module("../../apps/toss/src/telemetry", () => ({
+	bindUxTrial: () => () => {},
 	trackProduct() {},
 	adTelemetry: { track() {} },
 }));
+
 mock.module("../../apps/toss/src/ad-bridge", () => ({
 	createAdController: () => ({
 		preload() {},
@@ -42,6 +44,19 @@ mock.module("../../apps/toss/src/ad-bridge", () => ({
 		unavailableReason: () => null,
 	}),
 	setResultNotification: async () => true,
+	watchResult: async (
+		_api: unknown,
+		round: number,
+		observe: (status: string, round: number) => void,
+	) => {
+		attempts++;
+		if (watchOffline) {
+			observe("error", round);
+			throw Error("watch offline");
+		}
+		observe("registered", round);
+		watches.add(round);
+	},
 }));
 mock.module("../../apps/toss/src/realtime", () => ({
 	subscribeRealtime: () => () => {},
@@ -122,6 +137,11 @@ const api = {
 			return items;
 		},
 	}),
+	uxProgress: () => ({
+		read: async () => null,
+		write: async () => {},
+		clear: async () => {},
+	}),
 	notificationPrompt: () => ({
 		read: async () => promptShown,
 		write: async (value: boolean) => {
@@ -133,6 +153,11 @@ const api = {
 		},
 	}),
 	ads: async () => ({ placements: [] }),
+
+	request: async (path: string, body: { round: number }) => {
+		expect(path).toBe("/api/app/v1/notifications/cancel-watch");
+		watches.delete(body.round);
+	},
 	attendance: async () => {
 		if (attendanceGate) await attendanceGate;
 		return {
@@ -150,12 +175,6 @@ const api = {
 			bonus: 7,
 			drawDate: "2026-01-01",
 		};
-	},
-	request: async (path: string, body: { round: number }) => {
-		expect(path).toBe("/api/app/v1/notifications/watch-result");
-		attempts++;
-		if (watchOffline) throw new Error("offline");
-		watches.add(body.round);
 	},
 	heartbeat: async () => {},
 	reconnect() {},
@@ -289,8 +308,54 @@ expect(model.notificationPrompt).toBe(false);
 await act(async () => {
 	root.unmount();
 });
+// An existing agreement may arrive after saving. Registration may fail on its own.
+consent = true;
+watchOffline = true;
+attendanceGate = new Promise<void>((resolve) => {
+	releaseAttendance = resolve;
+});
+await act(async () => {
+	root = create(<Probe />);
+});
+await act(async () => {
+	await model.save({ ...generation, round: 101 });
+});
+expect(attempts).toBe(0);
+await act(async () => {
+	releaseAttendance();
+});
+expect(attempts).toBe(1);
+expect(model.attendance?.notificationsEnabled).toBe(true);
+expect(model.missingWatches).toEqual([101]);
+expect(model.saved).toHaveLength(1);
+expect(model.notificationPrompt).toBe(false);
+watchOffline = false;
+await act(async () => {
+	await model.retryWatch(101);
+});
+expect(attempts).toBe(2);
+expect(model.missingWatches).toEqual([]);
+await act(async () => {
+	await model.remove(model.saved[0]);
+});
+expect(model.orphanWatches).toEqual([101]);
+await act(async () => {
+	await model.cancelWatch(101);
+});
+expect(model.orphanWatches).toEqual([]);
+expect(model.attendance?.notificationsEnabled).toBe(true);
+await act(async () => {
+	await model.retryWatch(101);
+});
+expect(attempts).toBe(2);
+await act(async () => {
+	root.unmount();
+});
 console.log("saved-result retry and notification onboarding reset passed");
 
+attempts = 0;
+watchOffline = true;
+watches.clear();
 // A saved number survives a failed watch, including when saved by an older client.
 attendanceGate = null;
 items = [

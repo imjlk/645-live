@@ -219,6 +219,7 @@ const faq = [
 			"과거 출현 빈도는 다음 추첨에서 개별 번호가 나올 가능성을 높이지 않습니다. 통계는 과거 결과를 비교하는 자료입니다.",
 	},
 ];
+let homePreview = $state<ReturnType<typeof HomeGenerationPreview>>();
 </script>
 <MetaTags title={pageTitle} {description} {canonical} robots={agentMode ? "noindex,follow" : "index,follow"}
  openGraph={{type:"website",url:canonical,title:pageTitle,description,siteName:SITE_NAME,locale:"ko_KR",images:[ogImage]}}
@@ -255,8 +256,8 @@ const faq = [
      <p class="scan-scope">645.live에 등록된 QR 기준입니다. 전체 구매자의 선택이나 다음 당첨 확률을 의미하지 않습니다.</p>
     </section>
     <AdSlot placement="home-inline" format="horizontal" />
-    <section class="home-section" aria-label="생성기 실시간 현황"><HomeGenerationPreview initial={data.generationPreview} /></section>
-    <MiniappEntryBanner placement="home" />
+    <section class="home-section" aria-label="생성기 실시간 현황"><HomeGenerationPreview initial={data.generationPreview} bind:this={homePreview} /></section>
+    <MiniappEntryBanner placement="home" context={homePreview?.readContext()} />
     <section class="home-section" aria-labelledby="explore-heading">
      <div class="section-heading"><h2 id="explore-heading">숫자로 보는 로또</h2><a href={resolve("/stats")} class="text-link">전체 통계 ↗</a></div>
      <div class="explore-links">

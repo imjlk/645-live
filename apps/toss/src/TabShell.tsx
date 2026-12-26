@@ -1,10 +1,17 @@
-import { createContext, useCallback, useContext, useState } from "react";
-
+import {
+	createContext,
+	type MutableRefObject,
+	useCallback,
+	useContext,
+	useState,
+} from "react";
 import type { SavedParams } from "./result-return";
+import type { ScrollView } from "./web/primitives";
 
 export const TabShellContext = createContext<{
 	tabBarHeight: number;
 	savedTarget?: SavedParams;
+	generatorScroll?: MutableRefObject<ScrollView | null>;
 	/** A sheet owns Back until its closing animation has finished. */
 	presentOverlay: (onBack: () => void) => () => void;
 } | null>(null);

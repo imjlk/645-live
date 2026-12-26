@@ -18,7 +18,12 @@ import { trackProduct } from "./telemetry";
 import { useTheme } from "./theme";
 import { Tab } from "./web/controls";
 import { Focus, navigation, useRouteState } from "./web/navigation";
-import { StyleSheet, useWindowDimensions, View } from "./web/primitives";
+import {
+	type ScrollView,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+} from "./web/primitives";
 import { useSafeAreaInsets } from "./web/safe-area";
 import { useBackEvent, useVisibility } from "./web/viewport";
 
@@ -117,6 +122,7 @@ export function LottoTabs() {
 		}
 	}, [visible, model.foreground]);
 	const [tabBarHeight, setTabBarHeight] = useState(72);
+	const generatorScroll = useRef<ScrollView | null>(null);
 	const { overlay, presentOverlay } = useOverlayStack();
 	const backEvent = useBackEvent();
 	useLayoutEffect(() => {
@@ -130,6 +136,7 @@ export function LottoTabs() {
 			<TabShellContext.Provider
 				value={{
 					tabBarHeight,
+					generatorScroll,
 					presentOverlay,
 					savedTarget: savedParams(
 						state.routes.find((route) => route.name === "saved")?.params,
@@ -228,7 +235,7 @@ export function LottoTabs() {
 						</View>
 					</div>
 				</View>
-				<ResultNotificationPrompt />
+				<ResultNotificationPrompt visible={visible} />
 			</TabShellContext.Provider>
 		</>
 	);

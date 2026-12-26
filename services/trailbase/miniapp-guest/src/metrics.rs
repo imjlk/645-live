@@ -37,14 +37,21 @@ struct Props {
     event_id: String,
 }
 pub(crate) fn variant(principal: &str) -> &'static str {
+    if bucket("generation-cadence-v2", principal) == 0 {
+        "control"
+    } else {
+        "short"
+    }
+}
+pub(crate) fn bucket(key: &str, principal: &str) -> u32 {
     let mut hash = 2166136261u32;
-    for c in format!("generation-cadence-v2:{principal}").encode_utf16() {
+    for c in format!("{key}:{principal}").encode_utf16() {
         hash = (hash ^ c as u32).wrapping_mul(16777619);
     }
     hash = (hash ^ (hash >> 16)).wrapping_mul(0x85ebca6b);
     hash = (hash ^ (hash >> 13)).wrapping_mul(0xc2b2ae35);
     hash ^= hash >> 16;
-    if hash % 2 == 0 { "control" } else { "short" }
+    hash % 2
 }
 fn attach(tx: &mut Transaction) -> ApiResult<()> {
     let attached = db::tx_query(tx, "PRAGMA database_list", &[])?
@@ -229,6 +236,23 @@ fn occurrence_time(event: &Event, now: i64) -> Option<i64> {
         _ => Some(event.client_created_at.clamp(now - 300_000, now)),
     }
 }
+
+pub(crate) fn begin_ingest(tx: &mut Transaction, user_id: &[u8], size: usize) -> ApiResult<i64> {
+    attach(tx)?;
+    let now = db::now_ms_tx(tx)?;
+    let count = db::tx_query(
+        tx,
+        "SELECT count(*) FROM analytics.events WHERE user_id=?1 AND server_at>?2",
+        &[
+            Value::Blob(user_id.to_vec()),
+            Value::Integer(now - 86_400_000),
+        ],
+    )?;
+    if db::integer(&count[0][0], "count")? + size as i64 > 3000 {
+        return Err(bad_request("METRIC_LIMIT", "지표 전송 한도에 도달했어요."));
+    }
+    Ok(now)
+}
 pub(crate) async fn ingest(req: &mut Request) -> ApiResult<Json> {
     let batch: Batch = body(req).await?;
     if batch.events.is_empty() || batch.events.len() > 20 {
@@ -240,19 +264,7 @@ pub(crate) async fn ingest(req: &mut Request) -> ApiResult<Json> {
     for e in &batch.events {
         validate(e, expected)?;
     }
-    attach(&mut tx)?;
-    let now = db::now_ms_tx(&mut tx)?;
-    let count = db::tx_query(
-        &mut tx,
-        "SELECT count(*) FROM analytics.events WHERE user_id=?1 AND server_at>?2",
-        &[
-            Value::Blob(user.id.clone()),
-            Value::Integer(now - 86_400_000),
-        ],
-    )?;
-    if db::integer(&count[0][0], "count")? + batch.events.len() as i64 > 3000 {
-        return Err(bad_request("METRIC_LIMIT", "지표 전송 한도에 도달했어요."));
-    }
+    let now = begin_ingest(&mut tx, &user.id, batch.events.len())?;
     for e in batch.events {
         let Some(occurred_at) = occurrence_time(&e, now) else {
             continue;
@@ -286,6 +298,9 @@ pub(crate) async fn ingest(req: &mut Request) -> ApiResult<Json> {
             },
         )?;
     }
+    finish_ingest(tx, now)
+}
+pub(crate) fn finish_ingest(mut tx: Transaction, now: i64) -> ApiResult<Json> {
     // Bounded maintenance; metrics never alter functional ledgers.
     db::tx_execute(
         &mut tx,

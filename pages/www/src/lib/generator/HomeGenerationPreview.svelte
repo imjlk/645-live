@@ -11,5 +11,8 @@ const live = createLiveGenerations(
 	getTrailbaseBrowserBaseUrl,
 );
 onMount(live.start);
+export function readContext() {
+	return live.context;
+}
 </script>
 <LivePanel {live} compact />

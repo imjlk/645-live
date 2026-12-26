@@ -286,6 +286,15 @@ test("results and analysis preserve the native result route and existing tab his
 
 test("results deep links ignore invalid rounds and unrelated number filters", () => {
 	expect(resultsParams({ round: 1243, number: 7 })).toEqual({ round: 1243 });
+	expect(
+		resultsParams({ round: "1243", entry: "share_control", number: 7 }),
+	).toEqual({ round: 1243, entry: "share_control" });
+	expect(
+		resultsParams({ round: "1243/other", entry: "share_treatment" }),
+	).toEqual({});
+	expect(resultsParams({ round: 1243, entry: "unknown" })).toEqual({
+		round: 1243,
+	});
 	for (const round of [0, -1, 1.5, "1243", Infinity, NaN])
 		expect(resultsParams({ round })).toEqual({});
 });

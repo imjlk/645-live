@@ -7,15 +7,18 @@ import {
 	type DrawNumberStatistics,
 } from "./draw-statistics";
 import { useTheme } from "./theme";
+import type { UxTrial } from "./ux-experiment";
 import { Button } from "./web/controls";
 import { ActivityIndicator, StyleSheet, Text, View } from "./web/primitives";
 
 const client = createDrawStatisticsClient(API_BASE);
 export function DrawNumberPanel({
+	ux,
 	number,
 	active,
 	adConfig,
 }: {
+	ux?: UxTrial | null;
 	number: number;
 	active: boolean;
 	adConfig?: AdConfig | null;
@@ -54,6 +57,9 @@ export function DrawNumberPanel({
 	const data = state.data,
 		text = { color: theme.text },
 		muted = { color: theme.muted };
+	useEffect(() => {
+		if (active && data) ux?.record("report_used");
+	}, [ux, active, data]);
 	return (
 		<View style={s.root}>
 			{state.loading ? (

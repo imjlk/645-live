@@ -2,7 +2,11 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { AdFreeLink } from "./AdFreeLink";
 import { hasAdFreeOffer } from "./ad-free";
 import { LOCAL_PREVIEW, type Promotion } from "./api";
-import { attendanceInstruction, attendanceReady } from "./attendance-progress";
+import {
+	attendanceInstruction,
+	attendanceProgress,
+	attendanceReady,
+} from "./attendance-progress";
 import { createPromotionRefresh } from "./promotion-refresh";
 import {
 	checkInLabel,
@@ -121,12 +125,42 @@ export function AttendancePanel({
 			: count > 0 && count < cycle
 				? `내일 출석하면 ${count + 1}번째 도장이에요.`
 				: "내일도 출석을 이어가세요.";
+	const progress = model.ux?.enabled("attendance_progress")
+		? attendanceProgress(state)
+		: null;
 	const skips = state?.adSkips;
 	const showTickets = !!skips && (skips.active || skips.balance > 0);
 	const pointNotice = pointWindowNotice(state);
 	const restoreAd = model.adConfig?.placements.find(
 		(p) => p.placement === "attendance_restore",
 	)?.enabled;
+	const stamps = (
+		<View accessibilityLabel={`7일 중 ${count}일 출석`} style={s.stamps}>
+			{Array.from({ length: 7 }, (_, i) => i + 1).map((day) => (
+				<View
+					key={day}
+					style={[
+						s.stamp,
+						{ backgroundColor: count >= day ? theme.blue : theme.surface },
+					]}
+				>
+					<Text
+						style={[s.day, { color: count >= day ? "#FFFFFF" : theme.muted }]}
+					>
+						{day}
+					</Text>
+					<Text
+						style={[
+							s.caption,
+							{ color: count >= day ? "#FFFFFF" : theme.muted },
+						]}
+					>
+						{day === 7 ? "보너스" : "일"}
+					</Text>
+				</View>
+			))}
+		</View>
+	);
 	const checkIn = () => {
 		if (!state?.canRestore && !state?.restoreAfterGeneration) {
 			void model.checkIn();
@@ -165,20 +199,27 @@ export function AttendancePanel({
 		) : null;
 	return (
 		<View style={s.content}>
-			<View style={s.intro}>
-				<Text style={[s.title, { color: theme.text }]}>
-					{count === 7
-						? "7일을 모두 채웠어요!"
-						: state?.checkedIn && afterAttendance
-							? checkInLabel(state)
-							: "번호 만들고, 출석 도장 꾹"}
+			{progress ? stamps : null}
+			{progress ? (
+				<Text style={[s.rewardTitle, { color: theme.text }]}>
+					{progress.label}
 				</Text>
-				<Text style={[s.body, { color: theme.muted }]}>
-					{state?.checkedIn
-						? nextStamp
-						: `${attendanceInstruction(state)} 7일을 채우면 다음 날 새로운 주기가 시작돼요.`}
-				</Text>
-			</View>
+			) : (
+				<View style={s.intro}>
+					<Text style={[s.title, { color: theme.text }]}>
+						{count === 7
+							? "7일을 모두 채웠어요!"
+							: state?.checkedIn && afterAttendance
+								? checkInLabel(state)
+								: "번호 만들고, 출석 도장 꾹"}
+					</Text>
+					<Text style={[s.body, { color: theme.muted }]}>
+						{state?.checkedIn
+							? nextStamp
+							: `${attendanceInstruction(state)} 7일을 채우면 다음 날 새로운 주기가 시작돼요.`}
+					</Text>
+				</View>
+			)}
 			{!state?.checkedIn && checkInButton}
 			{state?.checkedIn && afterAttendance}
 			{state?.checkedIn && purchaseLink}
@@ -196,46 +237,22 @@ export function AttendancePanel({
 						</Text>
 					</View>
 					<Text style={[s.body, { color: theme.muted }]}>
-						매일 출석하면 스킵권 {skips.dailyTickets}장, 7일 연속 출석을
-						완성하면 추가 {skips.streakBonusTickets}장을 받아요.
+						매일 {skips.dailyTickets}장 · 7일 연속 출석 시 추가{" "}
+						{skips.streakBonusTickets}장
 						{count === 6 && !state?.checkedIn
 							? ` 오늘은 일일 보상과 연속 보상을 합쳐 ${skips.dailyTickets + skips.streakBonusTickets}장을 받아요.`
 							: ""}
 					</Text>
 					<Text style={[s.caption, { color: theme.muted }]}>
-						스킵권 1장으로 번호 생성·맞춤 설정·상세 분석의 전면 광고 1회를
-						건너뛸 수 있어요. 양도·현금·토스 포인트로 바꿀 수 없어요.
+						1장으로 생성·맞춤·상세 분석 광고 1회를 건너뛰어요. 양도나
+						현금·포인트 교환은 불가해요.
 					</Text>
 				</View>
 			) : null}
 			{pointNotice ? (
 				<Text style={[s.body, { color: theme.muted }]}>{pointNotice}</Text>
 			) : null}
-			<View accessibilityLabel={`7일 중 ${count}일 출석`} style={s.stamps}>
-				{Array.from({ length: 7 }, (_, i) => i + 1).map((day) => (
-					<View
-						key={day}
-						style={[
-							s.stamp,
-							{ backgroundColor: count >= day ? theme.blue : theme.surface },
-						]}
-					>
-						<Text
-							style={[s.day, { color: count >= day ? "#FFFFFF" : theme.muted }]}
-						>
-							{day}
-						</Text>
-						<Text
-							style={[
-								s.caption,
-								{ color: count >= day ? "#FFFFFF" : theme.muted },
-							]}
-						>
-							{day === 7 ? "보너스" : "일"}
-						</Text>
-					</View>
-				))}
-			</View>
+			{!progress ? stamps : null}
 			{state?.canRestore || state?.restoreAfterGeneration ? (
 				<View style={[s.restore, { backgroundColor: theme.surface }]}>
 					<Text style={[s.rewardTitle, { color: theme.text }]}>
@@ -338,8 +355,9 @@ export function AttendancePanel({
 				</View>
 			) : null}
 			<Text style={[s.caption, { color: theme.muted }]}>
-				출석은 한국 시간 자정에 갱신돼요. 프로모션은 운영 기간과 예산 내에서
-				제공돼요. 번호를 만든 뒤 오늘의 출석을 완료해 주세요.
+				한국 시간 자정에 갱신돼요.{" "}
+				{progress ? "7일을 채우면 다음 날 새로 시작해요. " : ""}혜택은 운영
+				기간과 예산 내에서 제공돼요.
 			</Text>
 		</View>
 	);

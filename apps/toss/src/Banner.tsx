@@ -95,11 +95,33 @@ function BannerSlot({
 			createAdFlow(adTelemetry, { placement, format, entryPoint: "banner" }),
 		[placement, format],
 	);
-	const track = (event: AdMetric) => {
-		if (active.current) flow.track(event);
+	// The SDK can refresh a retained slot without a new mount. Keep its request
+	// IDs local, and use a separate ephemeral analytics flow for each new fill.
+	const fills = useMemo(() => new Map<string, typeof flow>(), []);
+	const track = (event: AdMetric, requestId?: string) => {
+		if (!active.current) return;
+		if (!requestId) {
+			flow.track(event);
+			return;
+		}
+		let fill = fills.get(requestId);
+		if (!fill) {
+			fill =
+				fills.size === 0
+					? flow
+					: createAdFlow(adTelemetry, {
+							placement,
+							format,
+							entryPoint: "banner_refresh",
+						});
+			fills.set(requestId, fill);
+			const oldest = fills.keys().next().value;
+			if (fills.size > 32 && oldest !== undefined) fills.delete(oldest);
+		}
+		fill.track(event);
 	};
-	const trackVisible = (event: AdMetric) => {
-		if (screenVisible.current) track(event);
+	const trackVisible = (event: AdMetric, requestId?: string) => {
+		if (screenVisible.current) track(event, requestId);
 	};
 	useEffect(() => {
 		active.current = true;
@@ -162,15 +184,21 @@ function BannerSlot({
 						theme="auto"
 						tone="grey"
 						variant={format === "card" ? "card" : "expanded"}
-						onAdRendered={() => {
+						onAdRendered={(payload) => {
 							if (!active.current) return;
 							hasRendered.current = true;
 							setRendered(true);
-							track("banner_rendered");
+							track("banner_rendered", payload?.adMetadata?.requestId);
 						}}
-						onAdViewable={() => trackVisible("banner_viewable")}
-						onAdImpression={() => trackVisible("banner_impression")}
-						onAdClicked={() => trackVisible("banner_clicked")}
+						onAdViewable={(p) =>
+							trackVisible("banner_viewable", p?.adMetadata?.requestId)
+						}
+						onAdImpression={(p) =>
+							trackVisible("banner_impression", p?.adMetadata?.requestId)
+						}
+						onAdClicked={(p) =>
+							trackVisible("banner_clicked", p?.adMetadata?.requestId)
+						}
 						onNoFill={() => {
 							if (!active.current) return;
 							track("banner_no_fill");

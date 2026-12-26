@@ -40,9 +40,16 @@ mock.module("../../apps/toss/src/web/primitives", () => ({
 mock.module("../../apps/toss/src/web/safe-area", () => ({
 	useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
 }));
+const shareLinks: string[] = [];
+const shareMessages: string[] = [];
 mock.module("@apps-in-toss/web-framework", () => ({
-	getTossShareLink: async () => "",
-	share: async () => {},
+	getTossShareLink: async (link: string) => {
+		shareLinks.push(link);
+		return "https://example.invalid/shared";
+	},
+	share: async ({ message }: { message: string }) => {
+		shareMessages.push(message);
+	},
 }));
 let visible = true;
 let focused = true;
@@ -79,6 +86,7 @@ mock.module("../../apps/toss/src/web/viewport", () => ({
 	useBackEvent: () => ({ addEventListener() {}, removeEventListener() {} }),
 	useParams: () => stack.find((r) => r.name === "/results")?.params ?? {},
 	useNavigation: () => ({
+		replace: (name: string) => nativeStack.push(name, {}),
 		navigate: (name: string, params: object) => nativeStack.push(name, params),
 		push: (name: string, params: object) => nativeStack.push(name, params),
 	}),
@@ -89,6 +97,7 @@ mock.module("../../apps/toss/src/web/accessibility", () => ({
 }));
 mock.module("../../apps/toss/src/web/controls", () => ({
 	TDSProvider: host("tds"),
+	ConfirmDialog: host("dialog"),
 	Button: "button",
 	IconButton: "iconButton",
 	Switch: "switch",
@@ -1142,4 +1151,207 @@ expect(button("광고 제거 알아보기")).toBeUndefined();
 model.adFree.owned = false;
 Object.assign(model, { generationAdRequired: false });
 await act(async () => root.unmount());
-console.log("native result pages preserve selection and tab returns");
+
+{
+	// The initial split changes emphasis, without changing generation policy or requiring consent.
+	const { createUxTrial, uxAssignment, UX_ROLLOUT } = await import(
+		"../../apps/toss/src/ux-experiment"
+	);
+	const signals: string[] = [];
+	const trial = (
+		key:
+			| "first_save"
+			| "unread_first"
+			| "summary_first"
+			| "next_round"
+			| "result_share",
+	) => {
+		const plan = {
+			...UX_ROLLOUT,
+			mode: "split" as const,
+			shipped: [],
+			active: [key],
+		};
+		const id = Array.from({ length: 100 }, (_, i) => `ui-${i}`).find(
+			(candidate) => uxAssignment(candidate, null, plan).enabled(key),
+		);
+		if (!id) throw Error("No treatment fixture");
+		return createUxTrial(
+			uxAssignment(id, null, plan),
+			{
+				read: async () => null,
+				write: async () => {},
+				clear: async () => {},
+			},
+			(event, source) => signals.push(`${event}.${source}`),
+		);
+	};
+	const first = trial("first_save");
+	const buttonByText = (label: string) =>
+		root.root.findAllByType("button").find((n) => n.props.children === label);
+	currentTab = "make";
+	savedTarget = {};
+	const generated = {
+		id: 987,
+		round: 1244,
+		numbers: draw.numbers,
+		createdAt: 1,
+		displayName: "example",
+	};
+	Object.assign(model, {
+		ux: first,
+		attendance: null,
+		context: { targetRound: 1244, drawsAt: 1798300000000 },
+		generationReady: true,
+		foreground: true,
+		savedReady: true,
+		saved: [savedItem(44, 1243)],
+		current: generated,
+		publishedGenerationId: generated.id,
+	});
+	await act(async () => {
+		root = create(<LottoScreen tab="make" />);
+	});
+	expect(buttonByText("이 번호 보관하기")?.props.style).toBe("fill");
+	expect(buttonByText("새 번호 만들기")?.props.style).toBe("weak");
+	await first.flush();
+	expect(signals).toEqual(["ux_exposed.eligible"]);
+	await act(async () => {
+		model.saved.push(savedItem(55, 1244));
+		root.update(<LottoScreen tab="make" />);
+	});
+	expect(buttonByText("이 번호 보관하기")?.props.style).toBe("weak");
+	expect(buttonByText("새 번호 만들기")?.props.style).toBe("fill");
+	await act(async () => root.unmount());
+
+	// Inline onboarding never opens the native sheet by itself or blocks a saved result.
+	let agreed = 0,
+		dismissed = 0;
+	const all = { ...first, enabled: () => true };
+	Object.assign(model, {
+		ux: all,
+		saved: [savedItem(987, 1244)],
+		notificationPrompt: true,
+		promptGenerationId: 987,
+		notifications: async () => {
+			agreed++;
+			return true;
+		},
+		dismissNotificationPrompt: () => {
+			dismissed++;
+			Object.assign(model, { notificationPrompt: false });
+		},
+	});
+	await act(async () => {
+		root = create(<LottoScreen tab="make" />);
+	});
+	expect(renderedText()).toContain("보관 완료");
+	expect(renderedText()).not.toContain("이번 주, 내 번호는?");
+	expect(agreed).toBe(0);
+	expect(buttonByText("나중에")).toBeDefined();
+	await act(async () => {
+		buttonByText("나중에")?.props.onPress();
+		buttonByText("알림 받기")?.props.onPress();
+		root.update(<LottoScreen tab="make" />);
+	});
+	expect(dismissed).toBe(1);
+	expect(agreed).toBe(0);
+	expect(model.saved).toHaveLength(1);
+	await act(async () => {
+		Object.assign(model, { notificationPrompt: true });
+		root.update(<LottoScreen tab="make" />);
+	});
+	await act(async () => {
+		const button = buttonByText("알림 받기");
+		button?.props.onPress();
+		button?.props.onPress();
+	});
+	expect(agreed).toBe(1);
+	await act(async () => root.unmount());
+
+	signals.length = 0;
+	const unread = trial("unread_first");
+	Object.assign(model, {
+		ux: unread,
+		saved: [savedItem(44, 1243)],
+		current: null,
+		results: { 1243: draw },
+	});
+	await act(async () => {
+		root = create(<LottoScreen tab="make" />);
+	});
+	expect(root.root.findAllByType("button")[0]?.props.children).toBe(
+		"보관한 번호 결과 보기",
+	);
+	await act(async () => buttonByText("보관한 번호 결과 보기")?.props.onPress());
+	expect(currentTab).toBe("saved");
+	const summaryTrial = trial("summary_first");
+	Object.assign(model, { ux: summaryTrial });
+	await act(async () => root.update(<LottoScreen tab="saved" />));
+	await act(async () => root.update(<LottoScreen tab="saved" />));
+	const order = root.root
+		.findAll((n) => n.type === "impression" || n.type === "Banner")
+		.map((n) => n.type);
+	expect(order).toEqual(["impression", "Banner"]);
+	expect(buttonByText("다음 회차 번호 만들러 가기")).toBeUndefined();
+	const next = trial("next_round");
+	Object.assign(model, { ux: next });
+	await act(async () => root.update(<LottoScreen tab="saved" />));
+	expect(buttonByText("다음 회차 번호 만들러 가기")).toBeUndefined();
+	await act(async () =>
+		root.root.findByType("impression").props.onImpressionStart(),
+	);
+	expect(buttonByText("다음 회차 번호 만들러 가기")).toBeDefined();
+	await act(async () =>
+		buttonByText("다음 회차 번호 만들러 가기")?.props.onPress(),
+	);
+	expect(currentTab).toBe("make");
+	expect(model.current).toBeNull();
+	await Promise.all([unread.flush(), summaryTrial.flush(), next.flush()]);
+	expect(signals).toContain("ux_outcome.result_opened");
+	expect(signals).toContain("ux_outcome.next_opened");
+	await act(async () => root.unmount());
+	// A public result never shares the recipient's or the sender's saved numbers.
+	const sharing = trial("result_share");
+	const arrivals: string[] = [];
+	Object.assign(model, {
+		ux: sharing,
+		startShareVisit: (source: string) => arrivals.push(source),
+	});
+	globalThis.fetch = async () =>
+		Response.json({
+			rounds: [{ ...row(1243), draw }],
+			currentRound: 1244,
+			serverTime: 100,
+			nextBeforeRound: null,
+		});
+	stack.push({
+		name: "/results",
+		params: { round: 1243, entry: "share_control" },
+	});
+	visible = true;
+	await act(async () => {
+		resultRoot = create(<GenerationResultsScreen />);
+	});
+	expect(arrivals).toEqual(["share_control"]);
+	await act(async () => {
+		const shareButton = resultButton("1243회 결과 공유하기");
+		expect(shareButton).toBeDefined();
+		shareButton?.props.onPress();
+		shareButton?.props.onPress();
+	});
+	await sharing.flush();
+	expect(shareLinks).toEqual([
+		"intoss://645-live/results?round=1243&entry=share_treatment",
+	]);
+	expect(shareMessages).toEqual([
+		"1243회 추첨 결과를 확인해 보세요.\nhttps://example.invalid/shared",
+	]);
+	expect(signals).toContain("ux_outcome.share_requested");
+	await act(async () =>
+		resultButton("이번 회차 번호 만들러 가기")?.props.onPress(),
+	);
+	expect(stack.at(-1)?.name).toBe("/");
+	await act(async () => resultRoot.unmount());
+	console.log("native result pages preserve selection and tab returns");
+}

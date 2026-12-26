@@ -287,6 +287,32 @@ pub(crate) async fn agreement(req: &mut Request) -> ApiResult<Json> {
 struct Watch {
     round: i64,
 }
+pub(crate) async fn cancel_watch(req: &mut Request) -> ApiResult<Json> {
+    let input: Watch = body(req).await?;
+    let mut tx = db::tx()?;
+    let user = auth::user(req, &mut tx)?;
+    // Only a pending registration can be cancelled here, never an in-flight delivery.
+    if !db::tx_query(
+        &mut tx,
+        "SELECT 1 FROM lotto_draw_results WHERE round=?1",
+        &[Value::Integer(input.round)],
+    )?
+    .is_empty()
+    {
+        return Err(conflict(
+            "RESULT_READY",
+            "이미 결과가 발표되어 발송 중일 수 있어요.",
+        ));
+    }
+    db::tx_execute(
+        &mut tx,
+        "DELETE FROM ait_lotto_result_watches WHERE user_id=?1 AND round=?2",
+        &[Value::Blob(user.id), Value::Integer(input.round)],
+    )?;
+    db::tx_commit(&mut tx)?;
+    Ok(json!({"cancelled":true}))
+}
+
 pub(crate) async fn watch_result(req: &mut Request) -> ApiResult<Json> {
     let input: Watch = body(req).await?;
     let code = notification_template()

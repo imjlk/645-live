@@ -167,11 +167,12 @@ export function createGenerationAdCounter(
 				});
 			return loading;
 		},
-		generated(id: number) {
+		generated(id: number, deferDaily = false) {
 			if (!snapshot.ready || snapshot.lastGenerationId === id) return;
 			publish({
 				...snapshot,
-				remaining: Math.max(0, snapshot.remaining - 1),
+				// The next explicit continuation settles the deferred daily gate.
+				remaining: deferDaily ? 0 : Math.max(0, snapshot.remaining - 1),
 				lastGenerationId: id,
 			});
 		},

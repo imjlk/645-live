@@ -47,6 +47,25 @@ export function LocalTestPanel({
 				{API_BASE}
 			</Text>
 			<View style={{ gap: 10 }}>
+				<Text style={text}>화면 실험 미리보기</Text>
+				{(
+					[
+						["all", "개선안 전체"],
+						["baseline", "기존 구성"],
+						[null, "실제 배정"],
+					] as const
+				).map(([mode, label]) => (
+					<Button
+						key={label}
+						display="full"
+						style={model.uxPreview === mode ? "fill" : "weak"}
+						onPress={() => model.setUxPreview(mode)}
+					>
+						{label}
+					</Button>
+				))}
+			</View>
+			<View style={{ gap: 10 }}>
 				<Text style={text}>출석 시나리오</Text>
 				<Text style={caption}>
 					오늘 번호를 만든 기록은 유지돼요. 생성 전이라면 번호를 한 번 만든 뒤

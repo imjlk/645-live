@@ -778,7 +778,7 @@ test("result notifications require native consent, deduplicate rounds, and never
 	const api = {
 		request: async (path: string, body: unknown) => {
 			calls.push({ path, body });
-			return {};
+			return { watching: true, resultAvailable: false };
 		},
 	} as unknown as ReturnType<typeof createApi>;
 	notificationResult = "newAgreement";
@@ -845,6 +845,39 @@ test("checking pending generation is read-only and never delays a recoverable co
 	} finally {
 		api.dispose();
 	}
+});
+
+test("native agreement, explicit opt-out and round watch outcomes are distinct", async () => {
+	const events: string[] = [];
+	const observe = {
+		agreement: (value: string) => events.push(value),
+		watch: (value: string, round: number) => events.push(`${value}-${round}`),
+	};
+	const api = {
+		request: async (path: string, body: { round?: number }) => {
+			if (path.endsWith("/agreement")) return {};
+			if (body.round === 8) throw new Error("watch unavailable");
+			return { watching: body.round === 7, resultAvailable: body.round === 6 };
+		},
+	} as unknown as ReturnType<typeof createApi>;
+	notificationResult = "alreadyAgreed";
+	await setResultNotification(api, "results", true, [7, 7, 6], observe);
+	await setResultNotification(api, "results", false, [7], observe);
+	notificationResult = "agreementRejected";
+	await setResultNotification(api, "results", true, [7], observe);
+	notificationResult = "newAgreement";
+	await expect(
+		setResultNotification(api, "results", true, [8], observe),
+	).rejects.toThrow("watch unavailable");
+	expect(events).toEqual([
+		"alreadyAgreed",
+		"registered-7",
+		"already_ready-6",
+		"disabled",
+		"agreementRejected",
+		"newAgreement",
+		"error-8",
+	]);
 });
 
 test("attendance after check-in never reuses a pending pre-mutation snapshot", async () => {
