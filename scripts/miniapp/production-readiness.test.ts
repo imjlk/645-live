@@ -19,6 +19,33 @@ const now = 1_800_000_000_000;
 const daily = "1".padStart(26, "0");
 const weekly = "2".padStart(26, "0");
 const ad = (id: number) => `ait.v2.live.${id.toString(16).padStart(16, "0")}`;
+function row<T>(rows: T[], index: number) {
+	const item = rows[index];
+	if (item === undefined) throw new Error("Missing fixture row");
+	return item;
+}
+
+function campaign(kind: string, code: string, amount: number) {
+	return {
+		feature_key: `ait_lotto_attendance_${kind}`,
+		provider: "TOSS",
+		provider_promotion_code: code,
+		reward_amount: amount,
+		status: "ACTIVE",
+		starts_at: now - 1000,
+		ends_at: now + 1000,
+		budget_limit_amount: 5000,
+		max_grant_count: (5000 / amount) as number | null,
+		reserved_amount: 0,
+		grant_count: 0,
+		records: 0,
+		confirmed: 0,
+		failed: 0,
+		pending: 0,
+		oldest_pending_at: null as number | null,
+	};
+}
+
 function ready() {
 	return {
 		enabled: true,
@@ -50,27 +77,7 @@ function ready() {
 			allowedProfiles: 0,
 			codes: { daily: `TEST_${daily}`, weekly: `TEST_${weekly}` },
 		},
-		campaigns: [
-			["daily", daily, 1],
-			["weekly", weekly, 10],
-		].map(([kind, code, amount]) => ({
-			feature_key: `ait_lotto_attendance_${kind}`,
-			provider: "TOSS",
-			provider_promotion_code: code,
-			reward_amount: amount,
-			status: "ACTIVE",
-			starts_at: now - 1000,
-			ends_at: now + 1000,
-			budget_limit_amount: 5000,
-			max_grant_count: (5000 / Number(amount)) as number | null,
-			reserved_amount: 0,
-			grant_count: 0,
-			records: 0,
-			confirmed: 0,
-			failed: 0,
-			pending: 0,
-			oldest_pending_at: null as number | null,
-		})),
+		campaigns: [campaign("daily", daily, 1), campaign("weekly", weekly, 10)],
 		receipts: [
 			{ code: `TEST_${daily}`, amount: 1, successes: 1, pending: 0 },
 			{ code: `TEST_${weekly}`, amount: 10, successes: 1, pending: 0 },
@@ -82,19 +89,19 @@ test("before any live grants, both tests, available budget and test cleanup are 
 	expect(inspectProduction(ready(), now).readyForLiveServer).toBe(true);
 	for (const mutate of [
 		(s: ReturnType<typeof ready>) => {
-			s.receipts[1].code = "TEST_OLD_CAMPAIGN";
+			row(s.receipts, 1).code = "TEST_OLD_CAMPAIGN";
 		},
 		(s: ReturnType<typeof ready>) => {
-			s.receipts[1].amount = 1;
+			row(s.receipts, 1).amount = 1;
 		},
 		(s: ReturnType<typeof ready>) => {
-			s.campaigns[1].reserved_amount = 4991;
+			row(s.campaigns, 1).reserved_amount = 4991;
 		},
 		(s: ReturnType<typeof ready>) => {
-			s.campaigns[1].grant_count = 500;
+			row(s.campaigns, 1).grant_count = 500;
 		},
 		(s: ReturnType<typeof ready>) => {
-			s.campaigns[1].ends_at = now;
+			row(s.campaigns, 1).ends_at = now;
 		},
 		(s: ReturnType<typeof ready>) => {
 			s.test.configured = true;
@@ -128,7 +135,7 @@ test("before any live grants, both tests, available budget and test cleanup are 
 		expect(inspectProduction(snapshot, now).readyForLiveServer).toBe(false);
 	}
 	const lastGrant = ready();
-	lastGrant.campaigns[1].reserved_amount = 4990;
+	row(lastGrant.campaigns, 1).reserved_amount = 4990;
 	expect(inspectProduction(lastGrant, now).readyForLiveServer).toBe(true);
 });
 
@@ -138,7 +145,7 @@ function running() {
 	snapshot.receipts = [];
 	for (const c of snapshot.campaigns) {
 		c.max_grant_count = null;
-		c.reserved_amount = Number(c.reward_amount);
+		c.reserved_amount = c.reward_amount;
 		c.grant_count = c.records = c.confirmed = 1;
 	}
 	return snapshot;
@@ -150,11 +157,13 @@ test("running campaigns use their own live grants with no test credentials or co
 	expect(live.readyForLiveServer).toBe(true);
 	expect(live.readyForPromotionTest).toBe(false);
 	expect(live.checks.filter((c) => !c.ok)).toEqual([]);
-	expect(live.promotions.weekly).toMatchObject({
-		amount: 10,
-		confirmed: 1,
-		remainingLocalBudget: 4990,
-		testLedger: { confirmed: 0, pending: 0 },
+	expect(live.promotions).toMatchObject({
+		weekly: {
+			amount: 10,
+			confirmed: 1,
+			remainingLocalBudget: 4990,
+			testLedger: { confirmed: 0, pending: 0 },
+		},
 	});
 	const disabled = inspectProduction(s, now, "test");
 	expect(disabled.checks.filter((c) => !c.ok).map((c) => c.code)).toEqual([
@@ -163,7 +172,7 @@ test("running campaigns use their own live grants with no test credentials or co
 		"daily_test_code_matches_campaign",
 		"weekly_test_code_matches_campaign",
 	]);
-	const w = s.campaigns[1];
+	const w = row(s.campaigns, 1);
 	w.budget_limit_amount = 20;
 	expect(inspectProduction(s, now).readyForLiveServer).toBe(true);
 	w.budget_limit_amount = 19;
@@ -175,7 +184,7 @@ test("running campaigns use their own live grants with no test credentials or co
 
 test("a confirmed grant never hides failed, unverified or overdue live requests", () => {
 	const s = running();
-	const c = s.campaigns[0];
+	const c = row(s.campaigns, 0);
 	c.records++;
 	expect(inspectProduction(s, now).readyForLiveServer).toBe(false);
 	c.failed = 1;
@@ -194,7 +203,7 @@ test("a confirmed grant never hides failed, unverified or overdue live requests"
 
 test("live proof requires matching usage and keeps test-only pending receipts separate", () => {
 	const s = running();
-	const dailyCampaign = s.campaigns[0];
+	const dailyCampaign = row(s.campaigns, 0);
 	dailyCampaign.reserved_amount = 0;
 	expect(inspectProduction(s, now).readyForLiveServer).toBe(false);
 	dailyCampaign.reserved_amount = 2;
@@ -203,13 +212,15 @@ test("live proof requires matching usage and keeps test-only pending receipts se
 	dailyCampaign.records = dailyCampaign.confirmed = 0;
 	s.receipts = [{ code: `TEST_${daily}`, amount: 1, successes: 0, pending: 1 }];
 	const report = inspectProduction(s, now);
-	expect(report.promotions.daily.testLedger.pending).toBe(1);
+	expect(report.promotions).toMatchObject({
+		daily: { testLedger: { pending: 1 } },
+	});
 	expect(report.readyForLiveServer).toBe(false);
 });
 
 test("only the current campaign counts, including when testing its replacement", () => {
 	const s = running();
-	const current = s.campaigns[1];
+	const current = row(s.campaigns, 1);
 	const replacement = "3".padStart(26, "0");
 	const draft = {
 		...current,
@@ -237,7 +248,7 @@ test("only the current campaign counts, including when testing its replacement",
 	expect(report.readyForPromotionTest).toBe(true);
 	expect(report.readyForLiveServer).toBe(false);
 	expect(report.checks.filter((c) => !c.ok)).toEqual([]);
-	expect(report.promotions.weekly.confirmed).toBe(0);
+	expect(report.promotions).toMatchObject({ weekly: { confirmed: 0 } });
 	s.test.configured = false;
 	s.test.until = 0;
 	draft.status = "ACTIVE";
@@ -312,7 +323,7 @@ test("collector reads real SQLite without writes and omits secrets and identifie
 			["recorded", "GRANTED"],
 			["success", "PENDING"],
 			["success", "GRANTED"],
-		])
+		] as const)
 			db.query(
 				"INSERT INTO promotion_reward_ledger(source_type,source_id,reward_amount,status,provider,provider_status,provider_transaction_key) VALUES('ait_lotto_promotion_test',?,1,?,'TOSS',?,?)",
 			).run(`TEST_${daily}`, status, providerStatus, secret);
@@ -364,10 +375,12 @@ test("collector reads real SQLite without writes and omits secrets and identifie
 			oldest_pending_at: 10,
 		});
 		const report = inspectProduction(snapshot, now);
-		expect(report.promotions.daily).toMatchObject({
-			confirmed: 1,
-			unverified: 6,
-			testLedger: { pending: 1, confirmed: 1 },
+		expect(report.promotions).toMatchObject({
+			daily: {
+				confirmed: 1,
+				unverified: 6,
+				testLedger: { pending: 1, confirmed: 1 },
+			},
 		});
 		expect(JSON.stringify(report)).not.toContain(daily);
 		expect(JSON.stringify(report)).not.toContain("current-key");

@@ -231,6 +231,7 @@ export function inspectProduction(snapshot, now = Date.now(), phase = "live") {
 	};
 }
 
+/** @param {(url: URL, options: RequestInit) => Promise<Response>} [fetcher] */
 export async function collectProduction(depot, fetcher = fetch) {
 	const settings = JSON.parse(
 		readFileSync(path.join(depot, "runtime/settings.json"), "utf8"),
