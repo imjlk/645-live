@@ -391,7 +391,6 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 	const activeContent =
 		visible &&
 		model.foreground &&
-		model.savedReady &&
 		!sheetOpen &&
 		!featureRequest &&
 		(!model.notificationPrompt || !!inline);
@@ -399,10 +398,12 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		!!model.attendance?.requiredGenerations && !model.attendance.checkedIn;
 	useLayoutEffect(() => {
 		if (!activeContent || !ux) return;
+		// The first generation is usable before saved combinations finish loading.
+		if (tab === "make" && model.generationReady && model.returnAdEligible)
+			ux.expose("return_ad", targetRound, uxCadence);
+		if (!model.savedReady) return;
 		if (tab === "make") {
 			ux.expose("compact_home", targetRound, uxCadence, hasTargetSave);
-			if (model.returnAdEligible)
-				ux.expose("return_ad", targetRound, uxCadence);
 			if (canEmphasizeSave && !afterAttendancePending)
 				ux.expose("first_save", targetRound, uxCadence);
 			if (returnRound) ux.expose("unread_first", returnRound, uxCadence);
@@ -422,6 +423,8 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 		ux,
 		uxCadence,
 		hasTargetSave,
+		model.savedReady,
+		model.generationReady,
 		model.returnAdEligible,
 		canEmphasizeSave,
 		afterAttendancePending,

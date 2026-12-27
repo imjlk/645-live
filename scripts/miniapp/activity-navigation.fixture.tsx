@@ -1161,6 +1161,7 @@ await act(async () => root.unmount());
 	const trial = (
 		key:
 			| "first_save"
+			| "return_ad"
 			| "unread_first"
 			| "summary_first"
 			| "next_round"
@@ -1191,6 +1192,28 @@ await act(async () => root.unmount());
 		root.root.findAllByType("button").find((n) => n.props.children === label);
 	currentTab = "make";
 	savedTarget = {};
+	// A returning user may generate before the asynchronous saved list arrives.
+	const returning = trial("return_ad");
+	Object.assign(model, {
+		ux: returning,
+		context: { targetRound: 1244, drawsAt: 1798300000000 },
+		generationReady: true,
+		returnAdEligible: true,
+		foreground: true,
+		savedReady: false,
+	});
+	await act(async () => {
+		root = create(<LottoScreen tab="make" />);
+	});
+	await returning.flush();
+	expect(signals).toEqual(["ux_exposed.eligible"]);
+	returning.record("generated", 1244);
+	Object.assign(model, { returnAdEligible: false, savedReady: true });
+	await act(async () => root.update(<LottoScreen tab="make" />));
+	await returning.flush();
+	expect(signals).toEqual(["ux_exposed.eligible", "ux_outcome.generated"]);
+	await act(async () => root.unmount());
+	signals.length = 0;
 	const generated = {
 		id: 987,
 		round: 1244,

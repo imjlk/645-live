@@ -13,6 +13,7 @@ import {
 	createAdSkipRedemptionController,
 } from "@trailbase-apps-in-toss-kit/ait-web/ad-skip";
 import * as React from "react";
+import { GENERATION_AD_EXPERIMENT } from "../../apps/toss/src/generation-ad-experiment";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 mock.module(
@@ -85,6 +86,7 @@ const initialAds = new Promise<void>((resolve) => {
 	releaseAds = resolve;
 });
 let holdInitialAds = true;
+let returning = false;
 const identities: string[] = [];
 const records = new Map<string, Generation>();
 mock.module("../../apps/toss/src/ad-bridge", () => ({
@@ -231,7 +233,9 @@ const api = {
 			await initialAds;
 		}
 		return {
+			pendingGenerationAdMs: returning ? 30_000 : 0,
 			generationAdPolicy: {
+				experiment: returning ? GENERATION_AD_EXPERIMENT : undefined,
 				counter: "device",
 				firstGenerations: 5,
 				minGenerations: 10,
@@ -240,6 +244,7 @@ const api = {
 			placements: [{ placement: "generation_continue", enabled: true }],
 		};
 	},
+	pendingGenerationDelay: async () => 0,
 	attendance: async () => {
 		attendanceReads++;
 		if (failAttendance) {
@@ -249,6 +254,7 @@ const api = {
 		return {
 			day,
 			serverTime: checkedIn ? at + records.size + 1 : at,
+			streak: returning ? 1 : 0,
 			generatedToday: false,
 			checkedIn,
 			notificationTemplateCode: "result",
@@ -582,4 +588,28 @@ for (const failSaved of [true, false]) {
 	savedRead = null;
 }
 expect(appStates.size).toBe(0);
+// The screen measures exposure in a layout effect, including the first render
+// before the pending-ad timer is seeded. Only count the unlocked opportunity.
+returning = true;
+checkedIn = false;
+progress = { ready: true, remaining: 2 };
+const eligibleRenders: boolean[] = [];
+function ReturningProbe() {
+	model = useLotto();
+	React.useLayoutEffect(() => {
+		if (model.generationReady) eligibleRenders.push(model.returnAdEligible);
+	});
+	return null;
+}
+await act(async () => {
+	root = create(<ReturningProbe />);
+});
+expect(model.pendingGeneration).not.toBeNull();
+expect(eligibleRenders).not.toContain(true);
+await act(async () => {
+	await model.checkPendingGeneration();
+});
+expect(model.pendingGeneration).toBeNull();
+expect(model.returnAdEligible).toBe(true);
+await act(async () => root.unmount());
 console.log("generator publication receipts and single-generation flow passed");
