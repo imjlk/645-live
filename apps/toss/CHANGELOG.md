@@ -1,5 +1,11 @@
 # @645/toss
 
+## 2.4.1 — 2026-12-27
+
+### Patch changes
+
+- [07327b6](https://github.com/imjlk/645-live/commit/07327b6d52c4479d0140619ba901a36d94bbf392) 다시 방문했을 때 이전 광고의 처리 상태를 반영해 번호 생성 안내가 표시되도록 개선했어요.
+
 ## 2.4.0 — 2026-12-26
 
 ### Minor changes
