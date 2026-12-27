@@ -21,7 +21,7 @@ def ready():
     for _ in range(80):
         if command('docker', 'inspect', '-f', '{{.State.Running}}', NAME) != 'true':
             raise AssertionError('TrailBase exited during startup')
-        if inside('console.log(await fetch("http://127.0.0.1:4000/api/healthcheck").then(r=>r.status).catch(()=>0))') == '200':
+        if command('docker', 'inspect', '-f', '{{.State.Health.Status}}', NAME) == 'healthy':
             return
         time.sleep(.25)
     raise AssertionError('TrailBase did not become healthy')

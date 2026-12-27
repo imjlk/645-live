@@ -53,6 +53,11 @@ ENV CORS_ALLOWED_ORIGINS="https://www.645.live,https://645.live,https://645-live
     BACKFILL_STRICT="false" \
     RUNTIME_THREADS="1"
 
+# Check the read-only miniapp path (including WASM and SQLite) before routing traffic.
+# Probe frequently only while starting. Do not put the response body in Docker logs.
+HEALTHCHECK --start-period=60s --start-interval=2s --interval=30s --timeout=6s --retries=3 \
+  CMD curl -fsS --max-time 5 --user-agent 645-runtime-health -o /dev/null http://127.0.0.1:4000/api/app/v1/lotto/round-context || exit 1
+
 EXPOSE 4000
 ENTRYPOINT ["tini", "--"]
 CMD ["/app/entrypoint.sh"]
