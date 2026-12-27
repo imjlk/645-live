@@ -1,4 +1,4 @@
-ARG TRAILBASE_VERSION=0.33.15
+ARG TRAILBASE_VERSION=0.33.23
 
 FROM node:22-bookworm-slim AS wasm-builder
 
@@ -7,8 +7,9 @@ WORKDIR /build/wasm-guest
 COPY services/trailbase/wasm-guest/package.json services/trailbase/wasm-guest/package-lock.json ./
 RUN npm ci
 
+COPY services/trailbase/traildepot/lotto-stats-reconcile.ts /build/traildepot/lotto-stats-reconcile.ts
 COPY services/trailbase/wasm-guest/ ./
-RUN npm run build:bundle && npm run build:wasm
+RUN ./node_modules/.bin/tsc --noEmit && npm run build:bundle && npm run build:wasm
 
 FROM rust:1.96-slim-bookworm AS miniapp-builder
 WORKDIR /build
@@ -51,6 +52,11 @@ ENV CORS_ALLOWED_ORIGINS="https://www.645.live,https://645.live,https://645-live
     BACKFILL_STORE_LATEST_ROUNDS="10" \
     BACKFILL_STRICT="false" \
     RUNTIME_THREADS="1"
+
+# Check the read-only miniapp path (including WASM and SQLite) before routing traffic.
+# Probe frequently only while starting. Do not put the response body in Docker logs.
+HEALTHCHECK --start-period=60s --start-interval=2s --interval=30s --timeout=6s --retries=3 \
+  CMD curl -fsS --max-time 5 --user-agent 645-runtime-health -o /dev/null http://127.0.0.1:4000/api/app/v1/lotto/round-context || exit 1
 
 EXPOSE 4000
 ENTRYPOINT ["tini", "--"]

@@ -25,8 +25,18 @@ bun run trail
 기본 startup backfill 동작:
 
 - 추첨 결과 backfill은 DB 최신 회차 이후의 신규 회차만 가져옵니다.
+- 통계는 컨테이너 시작 시 Bun과 정기 WASM 작업이 같은 `traildepot/lotto-stats-reconcile.ts`로 검사합니다. 첫 부팅에서 추첨 테이블이 아직 없으면 건너뜁니다. 누락 시 한 트랜잭션에서 재계산하고 회차별 건수와 번호·번호쌍·보너스 합계를 확인한 뒤 반영합니다.
 - 당첨점 backfill은 최근 범위를 확인하되, 이미 데이터가 있는 회차는 건너뜁니다.
 - 당첨점을 강제로 다시 수집하려면 `bun services/trailbase/traildepot/import-top-store.ts latest-range 10 --refresh` 같은 방식으로 실행합니다.
+
+운영 이미지는 읽기 전용 회차 조회가 성공해야 정상으로 표시됩니다. 시작 중에는 2초, 정상 운영 중에는 30초 간격으로 확인합니다. API 이용량을 볼 때는 `645-runtime-health` 요청을 구분합니다.
+
+시작 작업과 요청 취소 후 복구 검증은 저장소 루트에서 실행합니다. 테스트 컨테이너는 네트워크와 기존 데이터 디렉터리를 연결하지 않습니다.
+
+```sh
+docker build -f services/trailbase/Dockerfile -t 645-trailbase:miniapp .
+python3 scripts/miniapp/trailbase-recovery-smoke.py
+```
 
 ## WASM guest 개발
 

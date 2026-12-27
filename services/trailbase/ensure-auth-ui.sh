@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TRAILBASE_VERSION_FOR_AUTH_UI="${TRAILBASE_VERSION_FOR_AUTH_UI:-0.33.15}"
+TRAILBASE_VERSION_FOR_AUTH_UI="${TRAILBASE_VERSION_FOR_AUTH_UI:-0.33.23}"
 AUTH_UI_WASM_PATH="$SCRIPT_DIR/traildepot/wasm/auth_ui_component.wasm"
 
 if [ -f "$AUTH_UI_WASM_PATH" ] && [ "${1:-}" != "--force" ]; then

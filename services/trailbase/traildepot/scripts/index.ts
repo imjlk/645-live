@@ -3,15 +3,18 @@ import {
 	executeLottoUpdate,
 	processScannedLottoData,
 } from "../lotto-utils.ts";
-import { executeLottoStatsReconcile } from "../lotto-stats-reconcile.ts";
+import { reconcileLottoStats } from "../lotto-stats-reconcile.ts";
 import {
 	addCronCallback,
 	addRoute,
 	execute,
 	jsonHandler,
 	query,
+	transaction,
 } from "../trailbase.js";
 import { executeWinningStoreUpdate } from "../winning-store-utils.ts";
+
+const executeLottoStatsReconcile = () => reconcileLottoStats({ query, transaction });
 
 console.log("Adding routes...");
 
