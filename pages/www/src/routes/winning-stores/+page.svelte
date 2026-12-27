@@ -20,6 +20,7 @@ import {
 	storeFilters,
 	storeUrl,
 } from "$lib/stores/regions";
+import StoresMiniappEntry from "$lib/stores/StoresMiniappEntry.svelte";
 import { trackEvent } from "$lib/utils/analytics";
 import type { PageData } from "./$types";
 
@@ -171,6 +172,9 @@ const ogImage = $derived(
 				<div class="empty-state"><h3>{data.initialStores.length ? "조건에 맞는 판매점이 없어요" : "아직 판매점 정보가 등록되지 않았어요"}</h3><p>{data.initialStores.length ? "등수나 지역을 바꾸거나 검색어를 지워보세요." : "다른 회차를 선택해 당첨 판매점을 확인할 수 있습니다."}</p>{#if data.initialStores.length}<button class="btn btn-outline" onclick={() => { filter("all","all"); search = ""; }}>검색 조건 초기화</button>{/if}</div>
 			{/if}
 			<p class="footnote">표시된 건수는 등록된 당첨 판매 내역 기준입니다. 같은 판매점이 여러 번 포함될 수 있으며, 과거 당첨 이력은 다음 추첨의 당첨 확률을 높이지 않습니다.</p>
+			{#if data.showMiniapp && !loading && filteredStores.length > 0}
+				<StoresMiniappEntry />
+			{/if}
 		</section>
 	{/if}
 </div>

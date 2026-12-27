@@ -1,5 +1,6 @@
 <script lang="ts">
 import { resolve } from "$app/paths";
+import { page } from "$app/state";
 import {
 	MINIAPP_NAME,
 	MINIAPP_SHARE_URL,
@@ -21,6 +22,7 @@ const links = [
 </script>
 <footer class="site-footer">
  <div class="footer-inner">
+  {#if page.route.id !== "/winning-stores" || !page.data.showMiniapp}
   <div class="footer-miniapp" {@attach (element) => observeMiniappEntry(element, "footer")}>
    <p><strong>{MINIAPP_NAME}</strong>를 토스 미니앱으로 만나보세요.</p>
    <a href={MINIAPP_SHARE_URL} aria-label="토스에서 645 번호 생성기 사용하기" data-sveltekit-reload rel="external" onclick={() => recordMiniappEntry("miniapp_entry_clicked", "footer", "launch")}>
@@ -28,6 +30,7 @@ const links = [
     <img src="/assets/marketing/toss-miniapp-badge-black.png" width="125" height="40" alt="토스 미니앱으로 설치 없이 바로 사용 가능" loading="lazy" />
    </a>
   </div>
+  {/if}
   <div><a class="footer-brand" href={resolve("/")}>645.live</a><p>공식 추첨 결과와 이용자 스캔을 구분하는 로또 정보 서비스</p><small>© {new Date().getFullYear()} 645.live</small></div>
   <nav aria-label="서비스 안내">{#each links as [href, label] (href)}<a href={resolve(href)}>{label}</a>{/each}</nav>
  </div>

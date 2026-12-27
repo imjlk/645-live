@@ -1,5 +1,6 @@
 import { initClient } from "trailbase";
 import { TRAILBASE_URL } from "$env/static/private";
+import { storesEntryAvailable } from "$lib/stores/miniapp-entry";
 import { getLatestLottoRound } from "$lib/utils/lotto-api";
 import type { PageServerLoad } from "./$types";
 
@@ -51,6 +52,7 @@ export const load: PageServerLoad = async ({ url }) => {
 
 		return {
 			error: null,
+			showMiniapp: storesEntryAvailable(Date.now()),
 			initialRound: defaultRound,
 			availableRounds:
 				latestRound > 0
@@ -81,6 +83,7 @@ export const load: PageServerLoad = async ({ url }) => {
 						)
 					: [],
 			latestRound,
+			showMiniapp: false,
 			initialStores: [],
 			initialStatistics: {
 				total: 0,
