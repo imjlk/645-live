@@ -5,7 +5,11 @@ import { observeEntry } from "./observe-entry";
 
 export const MINIAPP_NAME = "645 번호 생성기";
 const defaultShareLink = "https://minion.toss.im/haA4J9Hj";
-export type MiniappPlacement = "home" | "generator" | "footer";
+export type MiniappPlacement =
+	| "home"
+	| "generator"
+	| "footer"
+	| "winning_stores";
 export function entryVariant(plan: UxWeek | null, time: number) {
 	if (plan?.shipped.includes("web_entry")) return "shipped";
 	if (
