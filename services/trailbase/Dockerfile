@@ -1,4 +1,4 @@
-ARG TRAILBASE_VERSION=0.33.15
+ARG TRAILBASE_VERSION=0.33.23
 
 FROM node:22-bookworm-slim AS wasm-builder
 
@@ -7,8 +7,9 @@ WORKDIR /build/wasm-guest
 COPY services/trailbase/wasm-guest/package.json services/trailbase/wasm-guest/package-lock.json ./
 RUN npm ci
 
+COPY services/trailbase/traildepot/lotto-stats-reconcile.ts /build/traildepot/lotto-stats-reconcile.ts
 COPY services/trailbase/wasm-guest/ ./
-RUN npm run build:bundle && npm run build:wasm
+RUN ./node_modules/.bin/tsc --noEmit && npm run build:bundle && npm run build:wasm
 
 FROM rust:1.96-slim-bookworm AS miniapp-builder
 WORKDIR /build

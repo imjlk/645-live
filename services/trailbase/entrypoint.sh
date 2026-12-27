@@ -63,6 +63,7 @@ sync_traildepot_static_assets() {
     config.textproto \
     import-draw-results.ts \
     import-top-store.ts \
+    lotto-stats-reconcile.ts \
     lotto-utils.ts \
     winning-store-utils.ts \
     trailbase.d.ts \

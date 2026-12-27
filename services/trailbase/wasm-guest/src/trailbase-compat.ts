@@ -1,10 +1,11 @@
-import type { Value } from "trailbase-wasm/db";
 import {
 	Transaction as DbTransaction,
 	execute as dbExecute,
 	query as dbQuery,
 } from "trailbase-wasm/db";
 import { HttpError, StatusCode } from "trailbase-wasm/http";
+
+type Value = Parameters<typeof dbQuery>[1][number];
 
 type TxLike = {
 	query: (sql: string, params: Value[]) => Promise<Value[][]>;

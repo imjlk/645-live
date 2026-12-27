@@ -1,10 +1,10 @@
-import { query, transaction } from "./trailbase.js";
-
-type DerivedTableHealth = {
-	table: string;
-	latestRound: number;
-	rowCount: number;
-	lastUpdatedAt: string | null;
+// Shared by the scheduled WASM job and the pre-boot Bun process. Both
+// adapters return positional rows. All statements here are static.
+type Query = (sql: string, params: []) => Promise<unknown[][]> | unknown[][];
+type StatsTx = { query: Query; execute: (sql: string, params: []) => unknown };
+type StatsDb = {
+	query: Query;
+	transaction: (run: (tx: StatsTx) => Promise<void>) => Promise<unknown>;
 };
 
 type LottoStatsHealth = {
@@ -34,222 +34,78 @@ const PER_DRAW_TABLES = [
 	{ table: "lotto_draw_bonus_stats", label: "보너스 통계" },
 ] as const;
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-	if (!value || typeof value !== "object" || Array.isArray(value)) {
-		return null;
-	}
-	return value as Record<string, unknown>;
+function count(value: unknown): number {
+	// The WASM transaction API returns SQLite integers as bigint.
+	if (typeof value !== "bigint" && typeof value !== "number")
+		throw new Error("Expected integer in lottery statistics");
+	const n = Number(value);
+	if (!Number.isSafeInteger(n) || n < 0)
+		throw new Error("Invalid count in lottery statistics");
+	return n;
 }
 
-function asNumber(value: unknown): number {
-	if (typeof value === "number" && Number.isFinite(value)) {
-		return value;
-	}
-	if (typeof value === "string" && value.trim().length > 0) {
-		const parsed = Number(value);
-		if (Number.isFinite(parsed)) {
-			return parsed;
-		}
-	}
-	return 0;
-}
-
-function readValue(row: unknown, ...keys: string[]): unknown {
-	if (Array.isArray(row)) {
-		return row[0];
-	}
-
-	const record = asRecord(row);
-	if (!record) {
-		return undefined;
-	}
-
-	for (const key of keys) {
-		if (key in record) {
-			return record[key];
-		}
-	}
-
-	const firstKey = Object.keys(record)[0];
-	return firstKey ? record[firstKey] : undefined;
-}
-
-function readStringValue(row: unknown, ...keys: string[]): string | null {
-	const value = readValue(row, ...keys);
-	return typeof value === "string" && value.trim().length > 0 ? value : null;
-}
-
-async function getLatestDrawHealth(): Promise<{
-	latestDrawRound: number;
-	drawCount: number;
-	lastUpdatedAt: string | null;
-}> {
-	const rows = await query(
-		`SELECT
-			COALESCE(MAX(round), 0) as latest_round,
-			COUNT(*) as draw_count,
-			MAX(updated_at) as last_updated_at
-		FROM lotto_draw_results`,
+async function getLottoStatsHealth(query: Query): Promise<LottoStatsHealth> {
+	const [[round, draws, updatedAt]] = await query(
+		"SELECT COALESCE(MAX(round), 0), COUNT(*), MAX(updated_at) FROM lotto_draw_results",
 		[],
 	);
-	const row = rows[0];
-
-	return {
-		latestDrawRound: asNumber(readValue(row, "latest_round")),
-		drawCount: asNumber(readValue(row, "draw_count")),
-		lastUpdatedAt: readStringValue(row, "last_updated_at"),
+	const latestDrawRound = count(round);
+	const drawCount = count(draws);
+	const staleSources: string[] = [];
+	const health = {
+		latestDrawRound,
+		drawCount,
+		staleSources,
+		latestDrawUpdatedAt: typeof updatedAt === "string" ? updatedAt : null,
 	};
-}
+	if (drawCount === 0) return health;
 
-async function getPerDrawTableHealth(table: string): Promise<DerivedTableHealth> {
-	const rows = await query(
-		`SELECT
-			COALESCE(MAX(round), 0) as latest_round,
-			COUNT(*) as row_count,
-			MAX(updated_at) as last_updated_at
-		FROM ${table}`,
-		[],
-	);
-	const row = rows[0];
+	for (const { table, label } of PER_DRAW_TABLES) {
+		const [[latest, rows]] = await query(
+			`SELECT COALESCE(MAX(round), 0), COUNT(*) FROM ${table}`,
+			[],
+		);
+		if (count(latest) !== latestDrawRound || count(rows) !== drawCount)
+			staleSources.push(label);
+	}
 
-	return {
-		table,
-		latestRound: asNumber(readValue(row, "latest_round")),
-		rowCount: asNumber(readValue(row, "row_count")),
-		lastUpdatedAt: readStringValue(row, "last_updated_at"),
-	};
-}
-
-async function getNumberStatsHealth() {
-	const rows = await query(
-		`SELECT
-			COALESCE(MAX(last_draw_round), 0) as latest_round,
-			COUNT(*) as row_count,
-			COALESCE(SUM(draw_count), 0) as draw_sum,
-			COALESCE(SUM(bonus_count), 0) as bonus_sum,
-			MAX(updated_at) as last_updated_at
+	const [[lastDraw, numbers, drawn, bonuses]] = await query(
+		`SELECT COALESCE(MAX(last_draw_round), 0), COUNT(*),
+			COALESCE(SUM(draw_count), 0), COALESCE(SUM(bonus_count), 0)
 		FROM lotto_number_stats`,
 		[],
 	);
-	const row = rows[0];
+	if (
+		count(lastDraw) !== latestDrawRound ||
+		count(numbers) !== 45 ||
+		count(drawn) !== drawCount * 6 ||
+		count(bonuses) !== drawCount
+	) staleSources.push("번호별 통계");
 
-	return {
-		latestRound: asNumber(readValue(row, "latest_round")),
-		rowCount: asNumber(readValue(row, "row_count")),
-		drawSum: asNumber(readValue(row, "draw_sum")),
-		bonusSum: asNumber(readValue(row, "bonus_sum")),
-		lastUpdatedAt: readStringValue(row, "last_updated_at"),
-	};
-}
-
-async function getPairStatsHealth() {
-	const rows = await query(
-		`SELECT
-			COUNT(*) as row_count,
-			COALESCE(SUM(pair_count), 0) as pair_sum,
-			MAX(updated_at) as last_updated_at
-		FROM lotto_number_pair_stats`,
+	const [[pairs]] = await query(
+		"SELECT COALESCE(SUM(pair_count), 0) FROM lotto_number_pair_stats",
 		[],
 	);
-	const row = rows[0];
+	if (count(pairs) !== drawCount * 15) staleSources.push("번호쌍 통계");
 
-	return {
-		rowCount: asNumber(readValue(row, "row_count")),
-		pairSum: asNumber(readValue(row, "pair_sum")),
-		lastUpdatedAt: readStringValue(row, "last_updated_at"),
-	};
-}
-
-async function getBonusNumberStatsHealth() {
-	const rows = await query(
-		`SELECT
-			COUNT(*) as row_count,
-			COALESCE(SUM(main_count), 0) as main_sum,
-			COALESCE(SUM(bonus_count), 0) as bonus_sum,
-			COALESCE(SUM(combined_count), 0) as combined_sum,
-			COALESCE(MAX(last_bonus_round), 0) as latest_bonus_round,
-			MAX(updated_at) as last_updated_at
+	const [[rows, main, bonus, combined, latestBonus]] = await query(
+		`SELECT COUNT(*), COALESCE(SUM(main_count), 0), COALESCE(SUM(bonus_count), 0),
+			COALESCE(SUM(combined_count), 0), COALESCE(MAX(last_bonus_round), 0)
 		FROM lotto_bonus_number_stats`,
 		[],
 	);
-	const row = rows[0];
-
-	return {
-		rowCount: asNumber(readValue(row, "row_count")),
-		mainSum: asNumber(readValue(row, "main_sum")),
-		bonusSum: asNumber(readValue(row, "bonus_sum")),
-		combinedSum: asNumber(readValue(row, "combined_sum")),
-		latestBonusRound: asNumber(readValue(row, "latest_bonus_round")),
-		lastUpdatedAt: readStringValue(row, "last_updated_at"),
-	};
+	if (
+		count(rows) !== 45 ||
+		count(main) !== drawCount * 6 ||
+		count(bonus) !== drawCount ||
+		count(combined) !== drawCount * 7 ||
+		count(latestBonus) !== latestDrawRound
+	) staleSources.push("보너스 번호 통계");
+	return health;
 }
 
-async function getLottoStatsHealth(): Promise<LottoStatsHealth> {
-	const latestDraw = await getLatestDrawHealth();
-	if (latestDraw.drawCount === 0) {
-		return {
-			latestDrawRound: 0,
-			drawCount: 0,
-			staleSources: [],
-			latestDrawUpdatedAt: null,
-		};
-	}
-
-	const [perDrawTables, numberStats, pairStats, bonusNumberStats] =
-		await Promise.all([
-		Promise.all(PER_DRAW_TABLES.map((item) => getPerDrawTableHealth(item.table))),
-		getNumberStatsHealth(),
-		getPairStatsHealth(),
-		getBonusNumberStatsHealth(),
-	]);
-
-	const staleSources: string[] = [];
-
-	for (const item of PER_DRAW_TABLES) {
-		const health = perDrawTables.find((table) => table.table === item.table);
-		if (!health) continue;
-
-		if (
-			health.latestRound !== latestDraw.latestDrawRound ||
-			health.rowCount !== latestDraw.drawCount
-		) {
-			staleSources.push(item.label);
-		}
-	}
-
-	if (
-		numberStats.latestRound !== latestDraw.latestDrawRound ||
-		numberStats.rowCount !== 45 ||
-		numberStats.drawSum !== latestDraw.drawCount * 6 ||
-		numberStats.bonusSum !== latestDraw.drawCount
-	) {
-		staleSources.push("번호별 통계");
-	}
-
-	if (pairStats.pairSum !== latestDraw.drawCount * 15) {
-		staleSources.push("번호쌍 통계");
-	}
-
-	if (
-		bonusNumberStats.rowCount !== 45 ||
-		bonusNumberStats.mainSum !== latestDraw.drawCount * 6 ||
-		bonusNumberStats.bonusSum !== latestDraw.drawCount ||
-		bonusNumberStats.combinedSum !== latestDraw.drawCount * 7 ||
-		bonusNumberStats.latestBonusRound !== latestDraw.latestDrawRound
-	) {
-		staleSources.push("보너스 번호 통계");
-	}
-
-	return {
-		latestDrawRound: latestDraw.latestDrawRound,
-		drawCount: latestDraw.drawCount,
-		staleSources,
-		latestDrawUpdatedAt: latestDraw.lastUpdatedAt,
-	};
-}
-
-async function rebuildDerivedStats(): Promise<void> {
-	await transaction(async (tx) => {
+async function rebuildDerivedStats(db: StatsDb): Promise<void> {
+	await db.transaction(async (tx) => {
 		await tx.execute("DELETE FROM lotto_draw_odd_even_stats", []);
 		await tx.execute("DELETE FROM lotto_draw_color_stats", []);
 		await tx.execute("DELETE FROM lotto_draw_section_stats", []);
@@ -499,13 +355,19 @@ async function rebuildDerivedStats(): Promise<void> {
 			ORDER BY number_a, number_b`,
 			[],
 		);
+		// Check all derived tables before committing so an incomplete rebuild
+		// cannot replace the last usable statistics.
+		const result = await getLottoStatsHealth((sql, params) => tx.query(sql, params));
+		if (result.drawCount === 0 || result.staleSources.length)
+			throw new Error(`Incomplete lotto statistics: ${result.staleSources.join(", ")}`);
 	});
 }
 
-export async function executeLottoStatsReconcile(
+export async function reconcileLottoStats(
+	db: StatsDb,
 	force = false,
 ): Promise<LottoStatsReconcileResult> {
-	const health = await getLottoStatsHealth();
+	const health = await getLottoStatsHealth(db.query);
 	if (health.drawCount === 0) {
 		return {
 			rebuilt: false,
@@ -533,7 +395,7 @@ export async function executeLottoStatsReconcile(
 		`[${new Date().toISOString()}] 🔄 rebuilding lotto derived stats${force ? " (forced)" : ""}: ${health.staleSources.join(", ")}`,
 	);
 
-	await rebuildDerivedStats();
+	await rebuildDerivedStats(db);
 
 	return {
 		rebuilt: true,
