@@ -239,12 +239,12 @@ export function useLotto() {
 			AppState.currentState !== "inactive",
 	);
 	const adFree = useAdFree(api, user?.id, rawAdConfig?.adFreeSku, foreground);
-	const firstConfig = useRef<typeof adWait | null>(null);
+	const [seededWait, setSeededWait] = useState<typeof adWait | null>(null);
 	useEffect(() => {
-		if (!rawAdConfig || !user || firstConfig.current === adWait) return;
-		firstConfig.current = adWait;
+		if (!rawAdConfig || !user || seededWait === adWait) return;
 		adWait.seed(rawAdConfig.pendingGenerationAdMs);
-	}, [adWait, user, rawAdConfig]);
+		setSeededWait(adWait);
+	}, [adWait, user, rawAdConfig, seededWait]);
 	useEffect(() => {
 		if (foreground) void adWait.check();
 	}, [foreground, adWait]);
@@ -479,8 +479,12 @@ export function useLotto() {
 		attendance,
 		generationAds.continuedDay,
 	);
+	// Layout effects can see the server's initial delay before adWait.seed runs.
+	const initialAdPending =
+		seededWait !== adWait && (rawAdConfig?.pendingGenerationAdMs ?? 0) > 0;
 	const returnAdEligible =
 		!suppressAds &&
+		!initialAdPending &&
 		!pendingGeneration &&
 		dailyGenerationAd &&
 		generationAds.ready &&
