@@ -22,7 +22,11 @@ import {
 	useVisibility,
 } from "./web/viewport";
 
-export function GenerationResultsScreen() {
+export function GenerationResultsScreen({
+	direct = false,
+}: {
+	direct?: boolean;
+} = {}) {
 	const { model } = useLottoContext();
 	const params = resultsParams(useParams({ from: "/results" }));
 	const visible = useVisibility();
@@ -96,8 +100,9 @@ export function GenerationResultsScreen() {
 							<GenerationResultsContent
 								ux={model.ux}
 								uxCadence={model.uxCadence}
+								serverTime={model.context?.serverTime}
 								onMake={
-									params.entry
+									direct || params.entry
 										? () => {
 												if (
 													!visibleRef.current ||

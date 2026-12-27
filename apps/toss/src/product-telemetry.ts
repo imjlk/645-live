@@ -2,6 +2,8 @@ import type { Timing } from "./performance";
 import type { UxLabels } from "./ux-experiment";
 export type ProductEvent =
 	| "app_opened"
+	| "entry_opened"
+	| "share_saved"
 	| "generator_viewed"
 	| "generation_cta_viewed"
 	| "generation_cta_clicked"

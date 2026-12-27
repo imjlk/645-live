@@ -4,11 +4,13 @@ import {
 	graniteEvent,
 } from "@apps-in-toss/web-framework";
 import { createContext, useContext, useSyncExternalStore } from "react";
+import { launchRoute, rememberLaunch } from "../acquisition";
 import type { PurchaseEntryPoint } from "../ad-free";
 import {
 	insightsParams,
 	numberStatisticsParams,
-	resultsParams,
+	publicResultsQuery,
+	type ShareSource,
 } from "../insights-route";
 import type { DetailPath, LottoTab, LottoTabNavigation } from "../navigation";
 import { type SavedParams, savedParams } from "../result-return";
@@ -16,7 +18,7 @@ import { type SavedParams, savedParams } from "../result-return";
 export const Focus = createContext(true);
 export const useIsFocused = () => useContext(Focus);
 type Params = Omit<SavedParams, "entry"> & {
-	entry?: SavedParams["entry"] | "share_treatment" | "share_control";
+	entry?: SavedParams["entry"] | ShareSource;
 	purchaseEntry?: PurchaseEntryPoint;
 	number?: number;
 	source?: "generated" | "draw";
@@ -57,7 +59,8 @@ function publish(next: Snapshot, push: boolean) {
 	for (const f of listeners) f();
 }
 export function decodeRoute(path: string, search: string): Route {
-	const p = Object.fromEntries(new URLSearchParams(search));
+	const query = new URLSearchParams(search);
+	const p = Object.fromEntries(query);
 	const nums = { ...p, round: Number(p.round), number: Number(p.number) };
 	if (path === "/ad-free") return { path, params: { purchaseEntry: "direct" } };
 	if (path === "/numbers") {
@@ -70,7 +73,8 @@ export function decodeRoute(path: string, search: string): Route {
 	if (path === "/results" || path === "/insights")
 		return {
 			path,
-			params: path === "/results" ? resultsParams(nums) : insightsParams(nums),
+			params:
+				path === "/results" ? publicResultsQuery(query) : insightsParams(nums),
 		};
 	return { path, params: path === "/saved" ? savedParams(p) : {} };
 }
@@ -132,17 +136,11 @@ export const backEvent = {
 };
 export const useBackEvent = () => backEvent;
 export function startWebNavigation() {
-	let entry = new URL(location.href);
-	if (entry.pathname === "/index.html") entry.pathname = "/";
-	if (entry.pathname === "/") {
-		try {
-			const scheme = new URL(getSchemeUri());
-			if (scheme.host === "645-live" && scheme.pathname.length > 1)
-				entry = scheme;
-		} catch {
-			/* Standalone browser */
-		}
-	}
+	const { route: entry, source } = launchRoute(
+		new URL(location.href),
+		getSchemeUri,
+	);
+	rememberLaunch(history.state?.lotto ? "unknown" : source);
 	const first = decodeRoute(entry.pathname, entry.search);
 	const tab = tabs.find((t) => tabPaths[t] === first.path);
 	state = history.state?.lotto ?? {

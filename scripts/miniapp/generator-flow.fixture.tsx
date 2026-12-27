@@ -102,6 +102,7 @@ mock.module("../../apps/toss/src/ad-bridge", () => ({
 	setResultNotification: async () => true,
 	watchResult: async () => {},
 }));
+const shareEvents: string[] = [];
 const performanceEvents: { stage?: string; outcome?: string }[] = [];
 const journeyEvents: { event: string; outcome?: string }[] = [];
 mock.module("../../apps/toss/src/telemetry", () => ({
@@ -111,6 +112,7 @@ mock.module("../../apps/toss/src/telemetry", () => ({
 		_source: string,
 		timing?: { stage?: string; outcome?: string },
 	) {
+		if (event.startsWith("share_")) shareEvents.push(`${event}.${_source}`);
 		if (event === "performance" && timing) performanceEvents.push(timing);
 	},
 	adTelemetry: {
@@ -383,6 +385,7 @@ await act(async () => {
 expect(model.publishedGenerationId).toBeNull();
 expect(ads).toBe(0);
 expect(requests).toBe(0);
+model.startShareVisit("share_saved");
 const beforeAttendance = attendanceReads;
 const beforeFeed = feedReads;
 await act(async () => {
@@ -398,6 +401,11 @@ await act(async () => {
 	if (!model.current) throw Error("missing first generation");
 	await model.save(model.current);
 });
+expect(shareEvents).toEqual([
+	"share_landed.share_saved",
+	"share_generated.share_saved",
+	"share_saved.share_saved",
+]);
 expect(model.pendingPromptRound).toBe(1244);
 await act(async () => {
 	expect(await model.generate()).toBe(false);
