@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { AdFreeScreen } from "./AdFreeScreen";
+import { launchSource } from "./acquisition";
 import { GeneratedInsightsScreen } from "./GeneratedInsightsScreen";
 import { GenerationResultsScreen } from "./GenerationResultsScreen";
 import { LottoProvider } from "./LottoProvider";
@@ -17,6 +18,7 @@ import {
 
 startPageStartup(trackProduct);
 startWebNavigation();
+trackProduct("entry_opened", launchSource());
 function App() {
 	const { details } = useRouteState();
 	return (
@@ -49,7 +51,7 @@ function App() {
 								{path === "/numbers" || path === "/insights" ? (
 									<GeneratedInsightsScreen numberRoute={path === "/numbers"} />
 								) : path === "/results" ? (
-									<GenerationResultsScreen />
+									<GenerationResultsScreen direct={key === "entry"} />
 								) : path === "/ad-free" ? (
 									<AdFreeScreen entryPoint={params.purchaseEntry ?? "direct"} />
 								) : (

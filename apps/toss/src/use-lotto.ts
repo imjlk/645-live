@@ -23,6 +23,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { launchSource } from "./acquisition";
 import {
 	type AdUnlockResult,
 	createAdController,
@@ -68,6 +69,7 @@ import {
 import { createGenerationAdWait } from "./generation-ad-wait";
 import { createGenerationCooldown } from "./generation-cooldown";
 import { createGenerationRequest } from "./generation-request";
+import type { ShareSource } from "./insights-route";
 import { createJourneyFlow, journeyErrorCode } from "./journey-telemetry";
 import { finishPageStartup } from "./page-startup";
 import { createPerformanceTracker } from "./performance";
@@ -266,14 +268,15 @@ export function useLotto() {
 	const refreshLive = useRef<(() => void) | null>(null);
 	const attendanceRefresh = useRef<Promise<void> | null>(null);
 	const lastGenerated = useRef<Generation | null>(null);
-	const shareEntry = useRef<{ source: string; at: number } | null>(null);
-	const startShareVisit = useCallback(
-		(source: "share_control" | "share_treatment") => {
-			shareEntry.current = { source, at: Date.now() };
-			trackProduct("share_landed", source);
-		},
-		[],
-	);
+	const shareEntry = useRef<{
+		source: ShareSource;
+		at: number;
+		generation?: number;
+	} | null>(null);
+	const startShareVisit = useCallback((source: ShareSource) => {
+		shareEntry.current = { source, at: Date.now() };
+		trackProduct("share_landed", source);
+	}, []);
 	const active = useRef(true);
 	const actionLock = useRef(false);
 	const attendanceRefreshDay = useRef<number | null>(null);
@@ -605,8 +608,12 @@ export function useLotto() {
 		if (!generationReady || !foreground || !user || !attendance) return;
 		const key = `${user.id}:${attendance.day}`;
 		if (journeyDays.current.has(key)) return;
+		const first = journeyDays.current.size === 0;
 		journeyDays.current.add(key);
-		createJourneyFlow("generator").track("journey_entered", "ready");
+		createJourneyFlow("generator").track(
+			"journey_entered",
+			first ? `ready.${launchSource()}` : "ready",
+		);
 	}, [generationReady, foreground, user, attendance]);
 	useEffect(() => {
 		if (generationReady && foreground && !initialReady.current) {
@@ -1006,6 +1013,13 @@ export function useLotto() {
 			savedAt: Date.now(),
 		});
 		setSaved(items);
+		const visit = shareEntry.current;
+		if (visit?.generation === generation.id) {
+			shareEntry.current = null;
+			const elapsed = Date.now() - visit.at;
+			if (elapsed >= 0 && elapsed < 300_000)
+				trackProduct("share_saved", visit.source);
+		}
 		setPromptGenerationId(generation.id);
 		setPendingPromptRound(generation.round);
 		if (attendance?.engagementStudy)
@@ -1064,11 +1078,13 @@ export function useLotto() {
 			setPublishedGenerationId(response.generation.id);
 			setRecent((items) => rememberGeneration(items, response.generation));
 			trackProduct("generation_succeeded");
-			if (shareEntry.current) {
-				const elapsed = Date.now() - shareEntry.current.at;
-				if (elapsed >= 0 && elapsed < 300_000)
-					trackProduct("share_generated", shareEntry.current.source);
-				shareEntry.current = null;
+			const visit = shareEntry.current;
+			if (visit && visit.generation === undefined) {
+				const elapsed = Date.now() - visit.at;
+				if (elapsed >= 0 && elapsed < 300_000) {
+					visit.generation = response.generation.id;
+					trackProduct("share_generated", visit.source);
+				} else shareEntry.current = null;
 			}
 			ux?.record("generated", response.generation.round);
 			if (!suppressAds)

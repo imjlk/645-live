@@ -1399,5 +1399,48 @@ await act(async () => root.unmount());
 	);
 	expect(stack.at(-1)?.name).toBe("/");
 	await act(async () => resultRoot.unmount());
+	// The follow-up placement shares only a published public round after the first week.
+	const cutoff = Date.parse("2027-01-03T06:00:00+09:00");
+	visible = true;
+	currentTab = "saved";
+	Object.assign(model, {
+		ux: null,
+		context: { targetRound: 1244, latestDraw: draw, serverTime: cutoff - 1 },
+	});
+	await act(async () => {
+		root = create(<LottoScreen tab="saved" />);
+	});
+	expect(buttonByText("1243회 공개 결과 공유하기")).toBeUndefined();
+	Object.assign(model.context!, { serverTime: cutoff });
+	await act(async () => root.update(<LottoScreen tab="saved" />));
+	await act(async () => {
+		const button = buttonByText("1243회 공개 결과 공유하기");
+		expect(button).toBeDefined();
+		button?.props.onPress();
+		button?.props.onPress();
+	});
+	expect(shareLinks.slice(1)).toEqual([
+		"intoss://645-live/results?round=1243&entry=share_saved",
+	]);
+	expect(shareMessages.slice(1)).toEqual([
+		"1243회 추첨 결과를 확인해 보세요.\nhttps://example.invalid/shared",
+	]);
+	await act(async () => root.unmount());
+	stack.push({ name: "/results", params: {} });
+	visible = true;
+	Object.assign(model, { user: null, saved: [], savedReady: false });
+	await act(async () => {
+		resultRoot = create(<GenerationResultsScreen direct />);
+	});
+	expect(resultButton("이번 회차 번호 만들러 가기")).toBeDefined();
+	await act(async () => resultButton("1243회 결과 공유하기")?.props.onPress());
+	expect(shareLinks.at(-1)).toBe(
+		"intoss://645-live/results?round=1243&entry=share_public",
+	);
+	await act(async () =>
+		resultButton("이번 회차 번호 만들러 가기")?.props.onPress(),
+	);
+	expect(stack.at(-1)?.name).toBe("/");
+	await act(async () => resultRoot.unmount());
 	console.log("native result pages preserve selection and tab returns");
 }

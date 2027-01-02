@@ -1,6 +1,11 @@
 export type InsightsParams = { round?: number; number?: number };
+export type ShareSource =
+	| "share_control"
+	| "share_treatment"
+	| "share_saved"
+	| "share_public";
 export type ResultsParams = Pick<InsightsParams, "round"> & {
-	entry?: "share_control" | "share_treatment";
+	entry?: ShareSource;
 };
 export type NumberStatisticsParams = {
 	round?: number;
@@ -22,12 +27,26 @@ export function numberStatisticsParams(
 	};
 }
 
+export function publicResultsQuery(query: URLSearchParams): ResultsParams {
+	const rounds = query.getAll("round");
+	const entries = query.getAll("entry");
+	if (rounds.length !== 1 || !/^[1-9]\d*$/.test(rounds[0])) return {};
+	return resultsParams({
+		round: Number(rounds[0]),
+		entry: entries.length === 1 ? entries[0] : undefined,
+	});
+}
+
 export function resultsParams(
 	params: Readonly<object | undefined>,
 ): ResultsParams {
 	const raw = params as Record<string, unknown> | undefined;
 	const entry = raw?.entry;
-	const shared = entry === "share_control" || entry === "share_treatment";
+	const shared =
+		entry === "share_control" ||
+		entry === "share_treatment" ||
+		entry === "share_saved" ||
+		entry === "share_public";
 	const { round } = insightsParams({
 		round:
 			shared && typeof raw?.round === "string" && /^[1-9]\d*$/.test(raw.round)

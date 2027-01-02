@@ -55,6 +55,7 @@ import {
 	navigateToTab,
 } from "./navigation";
 import { PrivacyNotice } from "./PrivacyNotice";
+import { PublicResultShare, publicSharingAvailable } from "./PublicResultShare";
 import { ReportHistory } from "./ReportHistory";
 import { savedDrawGuide, unreadSavedRounds } from "./result-return";
 import { requestAppReview } from "./review-bridge";
@@ -996,6 +997,12 @@ function LottoContent({ tab }: { tab: LottoTab }) {
 				>
 					다음 회차 번호 만들러 가기
 				</Button>
+			) : null}
+			{roundDraw &&
+			resultActive &&
+			!ux?.active.includes("result_share") &&
+			publicSharingAvailable(model.context?.serverTime) ? (
+				<PublicResultShare round={roundDraw.round} source="share_saved" />
 			) : null}
 		</View>
 	) : null;

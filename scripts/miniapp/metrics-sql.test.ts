@@ -511,3 +511,108 @@ test("weekly signup return assigns one version, includes next-version returns an
 		db.close();
 	}
 });
+
+test("acquisition keeps the first ready session, missing data and mature same-round returns separate", () => {
+	const db = new Database(":memory:");
+	try {
+		db.exec(`ATTACH DATABASE ':memory:' AS analytics;
+			CREATE TABLE analytics.events(id INTEGER PRIMARY KEY, user_id INTEGER,name TEXT,server_at INTEGER,client_at INTEGER,props_json TEXT);
+			CREATE TABLE ait_lotto_profiles(user_id INTEGER PRIMARY KEY,created_at INTEGER);
+			CREATE TABLE ait_lotto_ux_draw_publications(round INTEGER PRIMARY KEY,published_at INTEGER);`);
+		const day = 86400000;
+		const at = Date.now() - 7 * day;
+		for (let i = 1; i <= 6; i++)
+			db.run("INSERT INTO ait_lotto_profiles VALUES(?,?)", [i, at]);
+		db.run("INSERT INTO ait_lotto_ux_draw_publications VALUES(10,?),(11,?)", [
+			at + day,
+			Date.now() - day,
+		]);
+		const event = (
+			id: number,
+			name: string,
+			ms: number,
+			outcome: string,
+			session = "a",
+		) =>
+			db.run(
+				"INSERT INTO analytics.events(user_id,name,server_at,client_at,props_json) VALUES(?,?,?,?,?)",
+				[
+					id,
+					name,
+					at + ms,
+					at + ms,
+					JSON.stringify({
+						placement: "app_journey",
+						policy: "journey-v1",
+						app_version: "next",
+						session_id: session,
+						outcome,
+					}),
+				],
+			);
+		for (const id of [1, 2, 3, 4, 5]) {
+			event(
+				id,
+				"journey_entered",
+				1,
+				id === 5 ? "ready.untrusted-value" : "ready.benefit_tab",
+			);
+			event(id, "journey_entered", 2, "ready.search", "b");
+			event(id, "journey_generation_finished", 5, "free", id === 3 ? "b" : "a");
+			event(
+				id,
+				"round_combination_saved",
+				9,
+				id === 4 ? "11" : "10",
+				id === 2 ? "b" : "a",
+			);
+		}
+		event(1, "round_combination_saved", 10, "10");
+		event(1, "round_result_viewed", day + 5, "10", "other");
+		event(2, "round_combination_saved", 300001, "10");
+		event(2, "round_combination_saved", 4, "10");
+		event(4, "round_result_viewed", 7 * day - 1000, "11");
+		event(5, "round_result_viewed", day + 2, "9");
+		event(5, "round_result_viewed", 3 * day, "10");
+		event(6, "journey_entered", 300000, "ready.search");
+		const sql = readFileSync(
+			join(root, "services/trailbase/sql/35-acquisition-first-save.sql"),
+			"utf8",
+		);
+		const rows = db.query(sql).all();
+		expect(rows).toEqual([
+			{
+				version: "next",
+				channel: "benefit_tab",
+				profiles: 4,
+				ready: 4,
+				generated_5m: 3,
+				saved_5m: 2,
+				published_48h: 1,
+				viewed_48h: 1,
+			},
+			{
+				version: "next",
+				channel: "unknown",
+				profiles: 1,
+				ready: 1,
+				generated_5m: 1,
+				saved_5m: 1,
+				published_48h: 1,
+				viewed_48h: 0,
+			},
+			{
+				version: "unknown",
+				channel: "not_observed",
+				profiles: 1,
+				ready: 0,
+				generated_5m: 0,
+				saved_5m: 0,
+				published_48h: 0,
+				viewed_48h: 0,
+			},
+		]);
+	} finally {
+		db.close();
+	}
+});
